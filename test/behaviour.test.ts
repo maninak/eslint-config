@@ -2023,6 +2023,15 @@ describe('a Nuxt consumer gets a usable config despite duplicate plugin registra
   })
 })
 
+describe('a .svelte file is left alone where Svelte is not a dependency', () => {
+  // Without Svelte support no parser understands `.svelte`, so matching it is a parse error
+  it('produces no parsing error', async () => {
+    const results = await lint('test/fixtures/stray.svelte')
+
+    expect(results.filter((result) => result.message.includes('Parsing error'))).toEqual([])
+  })
+})
+
 describe('TOML files lint without prettier parse failures', () => {
   /*
    * Before excluding TOML from the prettier block, prettier had no parser for it and fell

@@ -124,9 +124,13 @@ function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
  * time, which works fine in real consumer setups but breaks tests that run multiple specs
  * under different cwds.
  */
-export default async function buildPreset(
-  prettierOverrides: PrettierConfig = {},
-): Promise<[NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]> {
+export default async function buildPreset({
+  prettierOverrides = {},
+  svelteEnabled,
+}: {
+  prettierOverrides?: PrettierConfig
+  svelteEnabled: boolean
+}): Promise<[NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]> {
   const resolvedVueVersion = getConsumerVueVersion()
   const prettierOptions = mergePrettierOptions(prettierOverrides)
   const printWidth = prettierOptions.printWidth!
@@ -282,9 +286,10 @@ export default async function buildPreset(
        * and markdown files the base preset lints, where `spaced-comment` read a TOML `#` line
        * as an unbalanced block comment and demanded a space before a block-comment terminator
        * on every Cargo manifest. Markdown code fences keep these rules: they lint as virtual
-       * files whose names end in a real JS/TS extension.
+       * files whose names end in a real JS/TS extension. `.svelte` is matched only where the
+       * factory turns on antfu's Svelte support, since nothing else can parse it.
        */
-      files: [GLOB_SRC, GLOB_VUE, GLOB_SVELTE],
+      files: [GLOB_SRC, GLOB_VUE, ...(svelteEnabled ? [GLOB_SVELTE] : [])],
       plugins: {
         // antfu with `stylistic: false` does not register the @stylistic plugin, but
         // we still need it for `style/member-delimiter-style` further below.

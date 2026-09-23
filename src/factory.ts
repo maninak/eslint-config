@@ -126,11 +126,15 @@ export async function maninak(
    */
   const tailwindBlocks = await resolveTailwindBlocks(tailwind)
   const cssBlocks = await resolveCssBlocks(css)
-  const [maninakOptions, ...maninakConfig] = await buildPreset(prettier)
+  const svelteEnabled = Boolean(antfuOptions.svelte ?? isInConsumerDeps('svelte'))
+  const [maninakOptions, ...maninakConfig] = await buildPreset({
+    prettierOverrides: prettier,
+    svelteEnabled,
+  })
   const nuxtConfigs = isInConsumerDeps('nuxt') ? await getNuxtConfigs() : []
   const frameworkDefaults = {
     vue: isInConsumerDeps('vue') || isInConsumerDeps('nuxt'),
-    svelte: isInConsumerDeps('svelte'),
+    svelte: svelteEnabled,
     react: isInConsumerDeps('react') || isInConsumerDeps('next'),
   }
 

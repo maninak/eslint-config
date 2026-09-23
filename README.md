@@ -26,7 +26,7 @@ An opinionated lint-and-format suite that has your back, cleans up after you, an
 | JavaScript / TypeScript                                          | ✅     |
 | Vue (rules matched to the installed major) / Nuxt / scoped CSS   | ✅     |
 | React / Next.js                                                  | ✅     |
-| Svelte                                                           | ✅     |
+| Svelte (linting only, no Prettier formatting)                    | ✅     |
 | JSX / TSX                                                        | ✅     |
 | Node.js                                                          | ✅     |
 | JSON / JSONC / JSON5                                             | ✅     |
