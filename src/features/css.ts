@@ -6,7 +6,7 @@
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { GLOB_CSS } from '@antfu/eslint-config'
+import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
 import { findProjectCssFiles, interopDefault } from '../utils.js'
 import {
   findTailwindEntryPoints,
@@ -111,6 +111,8 @@ async function buildCssBlocks(
     {
       name: 'maninak/css',
       files: [GLOB_CSS],
+      // antfu's Vue processor hands each SFC `<style>` block over as a virtual `.css` file
+      ignores: [`${GLOB_VUE}/**`],
       language: 'css/css',
       /*
        * Tolerant parsing, because these rules are on by DEFAULT. A stylesheet run through

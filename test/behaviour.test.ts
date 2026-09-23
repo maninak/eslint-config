@@ -1647,6 +1647,17 @@ describe('css files are linted, which nothing in this preset did before', () => 
 
     expect(results.filter((finding) => finding.ruleId === 'css/use-baseline')).toEqual([])
   })
+
+  // A disable comment for a `vue-scoped-css` rule is an error in any file lacking that plugin
+  it('leaves a .vue style block to vue-scoped-css', async () => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('ScopedStyle.vue', { css: true }),
+    )
+
+    expect(results.filter((finding) => finding.message.includes('was not found'))).toEqual([])
+    expect(results.filter((finding) => finding.ruleId?.startsWith('css/'))).toEqual([])
+  })
 })
 
 describe('css linting understands tailwind, whose at-rules are not css', () => {

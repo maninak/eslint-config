@@ -26,6 +26,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 - Linting a `.vue` file that Prettier would reformat now reports the formatting diff on ESLint 10. It used to crash with `TypeError: context.getSourceCode is not a function`.
 - `--fix` now adds braces to a one-line `if` such as `if (!entry) return ''`. It used to loop between two rules that wanted different line breaks and leave the line flagged. One of the two, `antfu/if-newline`, is now off.
+- The CSS rules no longer run on the `<style>` block of a `.vue` file, which `eslint-plugin-vue-scoped-css` already lints. A comment there such as `/* eslint-disable vue-scoped-css/require-selector-used-inside */` used to fail with `Definition for rule ... was not found`.
 - `require('@maninak/eslint-config')` now works, with the factory on `.default`. It used to throw `TypeError: Function.prototype.apply was called on [object Module]` on the first call.
 - A `.svelte` file in a project without Svelte is no longer linted. It used to fail with `Parsing error: Adjacent JSX elements must be wrapped in an enclosing tag`.
 - In a Nuxt project, a failure to load Nuxt's own ESLint config now prints a warning with the error. The Nuxt rules used to switch off without a word.
