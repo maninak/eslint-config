@@ -4,8 +4,6 @@ import type { Rule } from 'eslint'
 import type { Config as PrettierConfig } from 'prettier'
 import {
   GLOB_CSS,
-  GLOB_JS,
-  GLOB_JSX,
   GLOB_SRC,
   GLOB_SVELTE,
   GLOB_TESTS,
@@ -219,7 +217,6 @@ export default async function buildPreset({
           'ts/prefer-function-type': 'warn',
 
           // overrides to antfu's defaults
-          'ts/indent': 'off',
           'ts/consistent-type-assertions': [
             'warn',
             { assertionStyle: 'as', objectLiteralTypeAssertions: 'allow-as-parameter' },
@@ -340,7 +337,6 @@ export default async function buildPreset({
         ],
 
         // maninak additions follow
-        'no-confusing-arrow': ['warn', { allowParens: true }],
         'no-extra-boolean-cast': 'warn',
         // Blank-line-before-return is owned by `maninak/compact-return` (declared below), not
         // by padding-line. The custom rule requires a blank before return in normal bodies AND
@@ -558,43 +554,6 @@ export default async function buildPreset({
         'test/prefer-lowercase-title': 'off',
         // fixable (renames test() to it()), so warn
         'test/consistent-test-it': ['warn', { fn: 'it' }],
-      },
-    },
-    {
-      /*
-       * Rules for JavaScript config files (e.g. .eslintrc.js, vite.config.js)
-       * ======================================================================================
-       */
-      files: ['**/.*.js', '**/*.config.js'],
-      rules: {
-        'ts/no-var-requires': 'off',
-      },
-    },
-    {
-      /*
-       * Rules for plain JavaScript files
-       * ======================================================================================
-       */
-      files: [GLOB_JS, GLOB_JSX],
-      rules: {
-        'ts/no-var-requires': 'off',
-        'ts/explicit-function-return-type': 'off',
-        // Disable type-unsafe rules for JS files (no TypeScript type information available)
-        'ts/no-unsafe-assignment': 'off',
-        'ts/no-unsafe-argument': 'off',
-        'ts/no-unsafe-member-access': 'off',
-        'ts/no-unsafe-call': 'off',
-        'ts/no-unsafe-return': 'off',
-      },
-    },
-    {
-      /*
-       * Rules for ECMAScript module files
-       * ======================================================================================
-       */
-      files: ['**/*.esm', '**/*.mts'],
-      rules: {
-        'ts/no-var-requires': 'error',
       },
     },
     {
