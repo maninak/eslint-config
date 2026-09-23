@@ -43,7 +43,7 @@ Steps 1 to 3 get you linting. Steps 4 to 8 are independent of each other and of 
 ### 1. Install
 
 ```bash
-npm install -D @maninak/eslint-config eslint@^9.38.0
+npm install -D @maninak/eslint-config eslint@^10.4.0
 ```
 
 ### 2. Create config file

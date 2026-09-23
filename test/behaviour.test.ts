@@ -1225,6 +1225,15 @@ describe('prettier-vue rules fire on .vue files', () => {
       expect.objectContaining({ ruleId: 'prettier-vue/prettier' }),
     )
   })
+
+  it('--fix applies the prettier diff instead of crashing on ESLint 10', async () => {
+    const fixed = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lintAndFix('Component.vue'),
+    )
+
+    expect(fixed).toContain('<div>{{ props.title }}</div>')
+  })
 })
 
 describe('tailwind rules find the project entry point for themselves', () => {

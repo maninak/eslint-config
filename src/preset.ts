@@ -1,5 +1,6 @@
 import type antfu from '@antfu/eslint-config'
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
+import type { Rule } from 'eslint'
 import type { Config as PrettierConfig } from 'prettier'
 import {
   GLOB_CSS,
@@ -78,6 +79,36 @@ const prettierConfig: PrettierConfig = {
 }
 
 /**
+ * Hands every rule of `plugin` a context that still has `getSourceCode()`.
+ *
+ * ESLint 10 removed the method in favour of `context.sourceCode`, and
+ * `eslint-plugin-prettier-vue@5.0.0` calls it the moment Prettier finds any difference, so
+ * linting a `.vue` file that is not already formatted threw a `TypeError` instead of
+ * reporting the diff. Upstream has not released since 2023, and a `pnpm patch` here would not
+ * reach consumers. Revisit when the plugin ships a release that reads `context.sourceCode`.
+ */
+function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule> }>(
+  plugin: T,
+): T {
+  const rules = Object.fromEntries(
+    Object.entries(plugin.rules).map(([name, rule]) => [
+      name,
+      {
+        ...rule,
+        create: (context: Rule.RuleContext) =>
+          rule.create(
+            Object.create(context, {
+              getSourceCode: { value: () => context.sourceCode },
+            }) as Rule.RuleContext,
+          ),
+      },
+    ]),
+  )
+
+  return { ...plugin, rules }
+}
+
+/**
  * Builds the maninak rule preset. Returns a tuple `[maninakOptionsForAntfu, ...flatBlocks]`:
  * the first element is the options object passed to antfu's factory, the rest are flat-config
  * items appended after antfu has run.
@@ -103,7 +134,9 @@ export default async function buildPreset(): Promise<
     : undefined
   // eslint-disable-next-line ts/no-unsafe-assignment
   const pluginPrettierVue = hasVue
-    ? interopDefault(interopDefault(await import('eslint-plugin-prettier-vue')))
+    ? restoreGetSourceCode(
+        interopDefault(interopDefault(await import('eslint-plugin-prettier-vue'))),
+      )
     : undefined
 
   return [

@@ -4,9 +4,23 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ## Unreleased
 
+### Breaking
+
+- **ESLint 10.4 or newer is required.** Move your project to ESLint 10 before upgrading, following ESLint's [v10 migration guide](https://eslint.org/docs/latest/use/migrate-to-10.0.0). The preset used to accept `^9.38.0 || ^10.0.0`, although a plugin it bundles already needed 10.4.
+- **Node `^22.22.2` or `>=24.15.0` is required.** Upgrade Node first if yours is older. The preset used to accept Node 20 and earlier 22 and 24 releases, which several of its bundled plugins do not support.
+
 ### Changed
 
+- `vue/require-default-prop` now reports an optional `defineModel()` that is not boolean and has no default.
+- A few rules report more than before. `ts/unified-signatures` reports identical overloads. `ts/no-misused-promises` reports unions holding several promise types. `css/use-baseline` checks CSS-wide keywords such as `revert-layer`. `css/use-baseline` and `css/font-family-fallbacks` also check names written in uppercase. `css/no-duplicate-keyframe-selectors` catches selectors that are equivalent but spelled differently.
+- `--fix` now reorders `@param` tags to match the function signature.
 - `.svelte.ts` and `.svelte.js` files no longer warn about lines over 95 columns. No other file type did.
+
+### Fixed
+
+- Linting a `.vue` file that Prettier would reformat now reports the formatting diff on ESLint 10. It used to crash with `TypeError: context.getSourceCode is not a function`.
+- Formatting markdown no longer deletes the spaces around inline code when the paragraph contains a `$` elsewhere. `` `$BAR` from `c.sh` `` used to become `` `$BAR`from`c.sh` ``.
+- Tailwind stylesheets using `@apply` with an opacity modifier such as `bg-red-500/50`, or a `@utility` that mixes declarations with nested rules, now parse. They used to fail with a parse error.
 
 ## 0.5.0 (2026-08-14)
 

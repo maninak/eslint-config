@@ -100,8 +100,7 @@ async function buildCssBlocks(
    * Tailwind's at-rules are not CSS, and the stock parser rejects them outright rather than
    * skipping them: a v4 entry point dies on `@custom-variant dark (&:where(.dark, .dark *))`
    * at parse time, which takes every rule in that file down with it. `tailwind-csstree`
-   * teaches the parser the dialect, and `eslint-plugin-better-tailwindcss` already declares
-   * `@eslint/css` an optional peer, so this pairing is one its authors anticipated.
+   * teaches the parser the dialect.
    */
   const customSyntax =
     dialect === undefined ? undefined : (await import('tailwind-csstree'))[dialect]
@@ -139,10 +138,10 @@ async function buildCssBlocks(
         'css/no-invalid-properties': ['warn', { allowUnknownVariables: true }],
 
         /*
-         * `tailwind-csstree` parses `@utility` but carries no descriptor table for its body,
-         * so this rule calls every declaration inside one an unknown descriptor. A `@utility`
-         * body is ordinary CSS, so that is the rule being wrong, and it would be wrong about
-         * every custom utility a project defines.
+         * Under `tailwind-csstree` this rule still misreads ordinary Tailwind: a `@utility`
+         * declaration whose value uses `var()` is an "unknown descriptor", a functional
+         * `@utility tab-*` is an invalid prelude, and `--value()` / `--theme()` are invalid
+         * values. That is every custom utility a project defines.
          */
         ...(customSyntax === undefined ? {} : { 'css/no-invalid-at-rules': 'off' }),
       },

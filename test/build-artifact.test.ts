@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { globSync } from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest'
  *
  * These lock our `peerDependencies` to what the plugins we bundle actually demand of the
  * consumer, so a plugin bump that widens or raises its own requirement cannot leave ours
- * quietly wrong.
+ * quietly wrong. A plugin antfu pulls in binds the consumer as surely as one we list, so the
+ * floors are read from the whole production dependency tree.
  */
 describe('peer declarations match what the bundled plugins demand', () => {
   const own = JSON.parse(readFileSync('package.json', 'utf-8')) as {
@@ -23,14 +24,47 @@ describe('peer declarations match what the bundled plugins demand', () => {
     engines: { node: string }
   }
 
-  function readManifest(name: string): {
+  interface Manifest {
+    name: string
+    version: string
+    dependencies?: Record<string, string>
     peerDependencies?: Record<string, string>
     engines?: { node?: string }
-  } {
-    return JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf-8')) as {
-      peerDependencies?: Record<string, string>
-      engines?: { node?: string }
+  }
+
+  function readManifest(name: string): Manifest {
+    return JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf-8')) as Manifest
+  }
+
+  /*
+   * Every package installed to serve our `dependencies`, transitively. Under pnpm a package's
+   * own dependencies are linked beside it, in the `node_modules` holding its real path.
+   */
+  function listProductionManifests(): Manifest[] {
+    const seen = new Set<string>()
+    const manifests: Manifest[] = []
+
+    function visit(name: string, nodeModules: string): void {
+      const dir = realpathSync(path.join(nodeModules, name))
+      if (seen.has(dir)) {
+        return
+      }
+      seen.add(dir)
+      const manifest = JSON.parse(
+        readFileSync(path.join(dir, 'package.json'), 'utf-8'),
+      ) as Manifest
+      manifests.push(manifest)
+
+      for (const dep of Object.keys(manifest.dependencies ?? {})) {
+        visit(dep, dir.slice(0, -name.length))
+      }
     }
+
+    for (const dep of Object.keys(own.dependencies)) {
+      visit(dep, 'node_modules')
+    }
+
+    return manifests
   }
 
   /*
@@ -58,15 +92,16 @@ describe('peer declarations match what the bundled plugins demand', () => {
   it('asks for an eslint no older than every bundled plugin needs', () => {
     const ourFloor = readRangeFloor(own.peerDependencies['eslint']!)
 
-    for (const dep of Object.keys(own.dependencies)) {
-      const required = readManifest(dep).peerDependencies?.['eslint']
-      if (!required) {
+    for (const { name, version, peerDependencies } of listProductionManifests()) {
+      const required = peerDependencies?.['eslint']
+      // `*` and friends name no version, so they set no floor
+      if (!required || !/\d/.test(required)) {
         continue
       }
 
       expect(
         ourFloor,
-        `our eslint peer floor is below what ${dep} needs (${required})`,
+        `our eslint peer floor is below what ${name}@${version} needs (${required})`,
       ).toBeGreaterThanOrEqual(readRangeFloor(required))
     }
   })
@@ -79,15 +114,15 @@ describe('peer declarations match what the bundled plugins demand', () => {
   it('claims a node floor no older than every bundled plugin needs', () => {
     const ourFloor = readRangeFloor(own.engines.node)
 
-    for (const dep of Object.keys(own.dependencies)) {
-      const required = readManifest(dep).engines?.node
-      if (!required) {
+    for (const { name, version, engines } of listProductionManifests()) {
+      const required = engines?.node
+      if (!required || !/\d/.test(required)) {
         continue
       }
 
       expect(
         ourFloor,
-        `our engines.node floor is below what ${dep} needs (${required})`,
+        `our engines.node floor is below what ${name}@${version} needs (${required})`,
       ).toBeGreaterThanOrEqual(readRangeFloor(required))
     }
   })
