@@ -103,6 +103,7 @@ export async function maninak(
     vueTypeAware = true,
     tailwind,
     css,
+    prettier,
     ...antfuOptions
   } = options
   /*
@@ -125,7 +126,7 @@ export async function maninak(
    */
   const tailwindBlocks = await resolveTailwindBlocks(tailwind)
   const cssBlocks = await resolveCssBlocks(css)
-  const [maninakOptions, ...maninakConfig] = await buildPreset()
+  const [maninakOptions, ...maninakConfig] = await buildPreset(prettier)
   const nuxtConfigs = isInConsumerDeps('nuxt') ? await getNuxtConfigs() : []
   const frameworkDefaults = {
     vue: isInConsumerDeps('vue') || isInConsumerDeps('nuxt'),

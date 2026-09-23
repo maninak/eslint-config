@@ -17,6 +17,7 @@ import configPrettier from 'eslint-config-prettier'
 import pluginJasmine from 'eslint-plugin-jasmine'
 import pluginPrettier from 'eslint-plugin-prettier'
 import { buildSortImportsOptions, SORT_IMPORTS_SEVERITY } from './features/sort-imports.js'
+import prettierConfig from './prettier.js'
 import compactReturn from './rules/compact-return.js'
 import jsdocMaxLen from './rules/jsdoc-max-len.js'
 import jsdocOneline from './rules/jsdoc-oneline.js'
@@ -52,32 +53,6 @@ delete prettierRulesFixingConflictsWithEslint['vue/html-self-closing']
  */
 delete prettierRulesFixingConflictsWithEslint['curly']
 
-const maxColumnsPerLine = 95
-
-const prettierConfig: PrettierConfig = {
-  printWidth: maxColumnsPerLine,
-  useTabs: false,
-  tabWidth: 2,
-  semi: false,
-  singleQuote: true,
-  trailingComma: 'all',
-  quoteProps: 'consistent',
-  arrowParens: 'always',
-  htmlWhitespaceSensitivity: 'css',
-  /*
-   * Markdown prose is soft-wrapped: one source line per paragraph, list item or blockquote,
-   * however long. The reader's client wraps to the reader's width, and hard wrapping turns a
-   * three-word edit into a reflow of every line after it. Prettier's own default is
-   * `preserve`, which enforces nothing and lets a hand-wrapped paragraph drift out of shape
-   * with every edit.
-   *
-   * Tables are governed differently: a row is already one line, so what changes is padding.
-   * One wider than `printWidth` loses its column alignment, since it cannot be aligned inside
-   * the line budget anyway; a narrower one keeps it.
-   */
-  proseWrap: 'never',
-}
-
 /**
  * Hands every rule of `plugin` a context that still has `getSourceCode()`.
  *
@@ -109,6 +84,36 @@ function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule>
 }
 
 /**
+ * Merges the consumer's `prettier` option over the preset's Prettier options.
+ *
+ * Both prettier plugins spread these inline options over the Prettier config file they resolve
+ * for each file, and hand them to a worker thread. So `plugins` and `parser` are left out: the
+ * config file already supplies them, and a plugin object cannot cross into the worker. An
+ * inline `overrides` is ignored by Prettier, and a config file's `overrides` lose to any
+ * option set here, so an override of an option the preset sets is reported rather than
+ * silently dropped. Keys set to `undefined` are skipped so they cannot erase a preset value.
+ */
+function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
+  const { overrides = [], plugins: _plugins, parser: _parser, ...rest } = consumerOptions
+  const definedOptions = Object.fromEntries(
+    Object.entries(rest).filter(([, value]) => value !== undefined),
+  )
+  const shadowedKeys = overrides
+    .flatMap((override) => Object.keys(override.options ?? {}))
+    .filter((key) => key in prettierConfig || key in definedOptions)
+  if (shadowedKeys.length > 0) {
+    console.warn(
+      `[@maninak/eslint-config] ESLint cannot apply Prettier \`overrides\` to ` +
+        `${[...new Set(shadowedKeys)].join(', ')}, because the preset passes those options for ` +
+        `every file. Set them at the top level, or accept that ESLint formats every ` +
+        `file with the top-level value.`,
+    )
+  }
+
+  return { ...prettierConfig, ...definedOptions }
+}
+
+/**
  * Builds the maninak rule preset. Returns a tuple `[maninakOptionsForAntfu, ...flatBlocks]`:
  * the first element is the options object passed to antfu's factory, the rest are flat-config
  * items appended after antfu has run.
@@ -119,10 +124,12 @@ function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule>
  * time, which works fine in real consumer setups but breaks tests that run multiple specs
  * under different cwds.
  */
-export default async function buildPreset(): Promise<
-  [NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]
-> {
+export default async function buildPreset(
+  prettierOverrides: PrettierConfig = {},
+): Promise<[NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]> {
   const resolvedVueVersion = getConsumerVueVersion()
+  const prettierOptions = mergePrettierOptions(prettierOverrides)
+  const printWidth = prettierOptions.printWidth!
   const hasVue = isInConsumerDeps('vue')
   /*
    * Loaded only for a consumer that has Vue, because these two cost ~290ms to import and a
@@ -451,12 +458,12 @@ export default async function buildPreset(): Promise<
         // the print width, normalizing interior spacing. The official jsdoc plugin's
         // `multiline-blocks` leaves single-line blocks with stray interior spaces intact, so
         // this owns the whole normalization to guarantee every variant converges identically.
-        'maninak/jsdoc-oneline': ['warn', { maxColumns: maxColumnsPerLine }],
+        'maninak/jsdoc-oneline': ['warn', { maxColumns: printWidth }],
         // Wrap any JSDoc line past the print width onto continuation lines. Prettier never
         // wraps comments and `max-len` is off, so nothing else bounds them. Split-only (never
         // joins), so it cannot loop against `jsdoc-oneline` above, which only collapses blocks
         // already within the width.
-        'maninak/jsdoc-max-len': ['warn', { maxColumns: maxColumnsPerLine }],
+        'maninak/jsdoc-max-len': ['warn', { maxColumns: printWidth }],
         'antfu/if-newline': 'warn',
         'antfu/import-dedupe': 'warn',
         'antfu/top-level-function': 'warn',
@@ -497,7 +504,7 @@ export default async function buildPreset(): Promise<
       rules: {
         ...prettierRulesFixingConflictsWithEslint,
         ...prettierRecommendedRules,
-        'prettier/prettier': ['warn', prettierConfig],
+        'prettier/prettier': ['warn', prettierOptions],
       },
     },
     {
@@ -507,7 +514,7 @@ export default async function buildPreset(): Promise<
        * ======================================================================================
        */
       files: ['**/tsconfig*.json', '**/jsconfig*.json', '**/.vscode/*.json'],
-      rules: { 'prettier/prettier': ['warn', { ...prettierConfig, parser: 'jsonc' }] },
+      rules: { 'prettier/prettier': ['warn', { ...prettierOptions, parser: 'jsonc' }] },
     },
     {
       /*
@@ -628,7 +635,7 @@ export default async function buildPreset(): Promise<
             plugins: { 'prettier-vue': pluginPrettierVue },
             rules: {
               ...prettierRulesFixingConflictsWithEslint,
-              'prettier-vue/prettier': ['warn', prettierConfig],
+              'prettier-vue/prettier': ['warn', prettierOptions],
             },
           },
           {

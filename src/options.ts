@@ -1,6 +1,7 @@
 /* The factory's public options type, and the maninak-specific options it adds to antfu's. */
 
 import type { OptionsConfig } from '@antfu/eslint-config'
+import type { Config as PrettierConfig } from 'prettier'
 import type { CssOptions } from './features/css.js'
 import type { FilenameCaseOptions } from './features/filename-case.js'
 import type { RequireJsdocOptions } from './features/jsdoc.js'
@@ -103,6 +104,23 @@ export interface ManinakExtraOptions {
    * script blocks is the expensive part of a Vue lint.
    */
   vueTypeAware?: boolean
+
+  /**
+   * Prettier options merged over the preset's, for every file the preset formats. The JSDoc
+   * width rules follow `printWidth`. Both prettier plugins let these win over any Prettier
+   * config file, so pass the same object your `prettier.config.mjs` exports to keep the
+   * Prettier and ESLint agreeing. `plugins` and `parser` are ignored here, since
+   * the config file supplies them. `overrides` cannot narrow an option set here or by the
+   * preset, and a warning names any that try.
+   *
+   * @example
+   * ```ts
+   * import prettierConfig from './prettier.config.mjs'
+   *
+   * export default maninak({ prettier: prettierConfig })
+   * ```
+   */
+  prettier?: PrettierConfig
 }
 
 /**

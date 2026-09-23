@@ -568,6 +568,12 @@ describe('markdown prose is soft-wrapped', () => {
 
     expect(formatting.map((finding) => finding.line)).toEqual([3, 7])
   })
+
+  it('yields to the prettier option', async () => {
+    const results = await lint(fixturePath, { prettier: { proseWrap: 'preserve' } })
+
+    expect(results.filter((finding) => finding.ruleId === 'prettier/prettier')).toEqual([])
+  })
 })
 
 describe('ts/switch-exhaustiveness-check counts a default clause as no coverage', () => {

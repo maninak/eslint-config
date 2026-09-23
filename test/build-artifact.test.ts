@@ -186,7 +186,9 @@ describe('the published declarations resolve each other', () => {
 
     it(`${shown} imports only files that exist`, () => {
       const source = readFileSync(declaration, 'utf8')
-      const specifiers = [...source.matchAll(/from '(\.[^']*)'/g)].map((match) => match[1]!)
+      const specifiers = [...source.matchAll(/^(?:import|export) .*from '(\.[^']*)'/gm)].map(
+        (match) => match[1]!,
+      )
       const missing = specifiers.filter((specifier) => {
         const resolved = path.resolve(path.dirname(declaration), specifier)
 
@@ -213,5 +215,14 @@ describe('the package loads through require()', () => {
     const config = await required.default({ tailwind: false })
 
     expect(config.length).toBeGreaterThan(10)
+  })
+})
+
+describe('the prettier options are published for the prettier binary', () => {
+  it('@maninak/eslint-config/prettier is exported and yields the source options', async () => {
+    const published = (await import('@maninak/eslint-config/prettier')) as { default: unknown }
+    const source = await import('../src/prettier.js')
+
+    expect(published.default).toEqual(source.default)
   })
 })

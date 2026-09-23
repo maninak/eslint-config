@@ -466,11 +466,35 @@ Adopting the preset in an existing repo unwraps that repo's markdown on the firs
 
 </details>
 
-To keep hand-wrapped prose instead, put a `.prettierrc.json` at your repo root. Prettier reads it in preference to the preset's own settings:
+To keep hand-wrapped prose instead, set `proseWrap: 'preserve'` through the `prettier` option, as shown in [Prettier options](#prettier-options).
 
-```json
-{ "proseWrap": "preserve" }
+### Prettier options
+
+The preset's Prettier options are published as `@maninak/eslint-config/prettier`. Point Prettier at them, so that running `prettier` directly, a CI step calling it, or an editor that formats with Prettier formats files the way ESLint expects them:
+
+```js
+// prettier.config.mjs
+export { default } from '@maninak/eslint-config/prettier'
 ```
+
+To change an option, override it in `prettier.config.mjs` and pass that same object to the `prettier` option. When ESLint checks formatting, the preset's options win over any Prettier config file, so skipping the second step leaves Prettier and ESLint disagreeing:
+
+```js
+// prettier.config.mjs
+import maninakPrettier from '@maninak/eslint-config/prettier'
+
+export default { ...maninakPrettier, proseWrap: 'preserve' }
+```
+
+```js
+// eslint.config.mjs
+import maninak from '@maninak/eslint-config'
+import prettierConfig from './prettier.config.mjs'
+
+export default maninak({ prettier: prettierConfig })
+```
+
+The JSDoc width rules follow the `printWidth` you pass. Your `plugins` reach ESLint through the config file, as they always did. When ESLint checks formatting, `overrides` cannot narrow an option that the preset or your top-level config sets, and the preset warns when one tries.
 
 ### Disable Prettier formatting enforcement
 

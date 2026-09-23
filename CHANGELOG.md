@@ -9,6 +9,11 @@ Notable changes per release, newest first. Anything that forces you to act befor
 - **ESLint 10.4 or newer is required.** Move your project to ESLint 10 before upgrading, following ESLint's [v10 migration guide](https://eslint.org/docs/latest/use/migrate-to-10.0.0). The preset used to accept `^9.38.0 || ^10.0.0`, although a plugin it bundles already needed 10.4.
 - **Node `^22.22.2` or `>=24.15.0` is required.** Upgrade Node first if yours is older. The preset used to accept Node 20 and earlier 22 and 24 releases, which several of its bundled plugins do not support.
 
+### Added
+
+- `@maninak/eslint-config/prettier` exports the preset's Prettier options. Re-export it from your `prettier.config.mjs` so the Prettier binary formats exactly as the lint gate demands.
+- A `prettier` option, whose values override the preset's Prettier options in the lint gate. A `.prettierrc` never could, although the README said it did. The README's Prettier options section shows how to keep one set of options for both.
+
 ### Changed
 
 - `vue/require-default-prop` now reports an optional `defineModel()` that is not boolean and has no default.
