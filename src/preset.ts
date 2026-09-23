@@ -132,7 +132,8 @@ export default async function buildPreset({
   const resolvedVueVersion = getConsumerVueVersion()
   const prettierOptions = mergePrettierOptions(prettierOverrides)
   const printWidth = prettierOptions.printWidth!
-  const hasVue = isInConsumerDeps('vue')
+  // Nuxt projects usually declare `nuxt` alone, so it counts as Vue, as it does in the factory
+  const hasVue = isInConsumerDeps('vue') || isInConsumerDeps('nuxt')
   /*
    * Loaded only for a consumer that has Vue, because these two cost ~290ms to import and a
    * repo without Vue never gets the blocks below that use them. Each unwrap mirrors exactly

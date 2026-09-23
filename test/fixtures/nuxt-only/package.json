@@ -1,0 +1,1 @@
+{ "name": "nuxt-only-fixture", "private": true, "dependencies": { "nuxt": "^4.0.0" } }

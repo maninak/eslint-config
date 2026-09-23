@@ -1240,6 +1240,18 @@ describe('prettier-vue rules fire on .vue files', () => {
 
     expect(fixed).toContain('<div>{{ props.title }}</div>')
   })
+
+  // Nuxt projects usually declare `nuxt` alone and get `vue` through it
+  it('prettier-vue/prettier also fires for a Nuxt project that does not declare vue', async () => {
+    const results = await callAtDir(
+      'test/fixtures/nuxt-only',
+      async () => await lint('Page.vue'),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'prettier-vue/prettier' }),
+    )
+  })
 })
 
 describe('tailwind rules find the project entry point for themselves', () => {
