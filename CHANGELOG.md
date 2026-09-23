@@ -12,8 +12,8 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Added
 
-- `@maninak/eslint-config/prettier` exports the preset's Prettier options. Re-export it from your `prettier.config.mjs` so the Prettier binary formats exactly as the lint gate demands.
-- A `prettier` option, whose values override the preset's Prettier options in the lint gate. A `.prettierrc` never could, although the README said it did. The README's Prettier options section shows how to keep one set of options for both.
+- `@maninak/eslint-config/prettier` exports the preset's Prettier options. Re-export it from your `prettier.config.mjs`, and running Prettier formats files the way ESLint expects them.
+- A `prettier` option overrides the preset's Prettier options when ESLint checks formatting. A `.prettierrc` never could, although the README said it did. The README's Prettier options section shows how to keep one set of options for both.
 
 ### Changed
 
@@ -24,11 +24,11 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Fixed
 
-- `--fix` now adds braces to a one-line `if` such as `if (!entry) return ''`. It used to loop between two rules that wanted different line breaks and leave the line flagged. One of the two, `antfu/if-newline`, is now off.
-- In a Nuxt project, a failure to load Nuxt's own ESLint config now prints a warning with the error. The Nuxt rules used to switch off without a word.
-- A `.svelte` file in a project without Svelte is no longer linted. It used to fail with `Parsing error: Adjacent JSX elements must be wrapped in an enclosing tag`.
-- `require('@maninak/eslint-config')` now works: it loads the ES module build through Node's native `require()` of ES modules, and `.default` is the factory. The separate CommonJS build it used to load threw `TypeError: Function.prototype.apply was called on [object Module]` on the first call, and is no longer shipped.
 - Linting a `.vue` file that Prettier would reformat now reports the formatting diff on ESLint 10. It used to crash with `TypeError: context.getSourceCode is not a function`.
+- `--fix` now adds braces to a one-line `if` such as `if (!entry) return ''`. It used to loop between two rules that wanted different line breaks and leave the line flagged. One of the two, `antfu/if-newline`, is now off.
+- `require('@maninak/eslint-config')` now works, with the factory on `.default`. It used to throw `TypeError: Function.prototype.apply was called on [object Module]` on the first call.
+- A `.svelte` file in a project without Svelte is no longer linted. It used to fail with `Parsing error: Adjacent JSX elements must be wrapped in an enclosing tag`.
+- In a Nuxt project, a failure to load Nuxt's own ESLint config now prints a warning with the error. The Nuxt rules used to switch off without a word.
 - Formatting markdown no longer deletes the spaces around inline code when the paragraph contains a `$` elsewhere. `` `$BAR` from `c.sh` `` used to become `` `$BAR`from`c.sh` ``.
 - Tailwind stylesheets using `@apply` with an opacity modifier such as `bg-red-500/50`, or a `@utility` that mixes declarations with nested rules, now parse. They used to fail with a parse error.
 
