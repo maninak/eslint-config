@@ -41,7 +41,7 @@ pnpm build && pnpm pack --pack-destination /tmp && tar tzf /tmp/maninak-eslint-c
 
 Two things make this package unusual.
 
-**The config file lints itself.** `eslint.config.ts` imports from `./src/index.js`, not from `dist/`, so an edit under `src/` is live in `pnpm lint` and in the editor without a build. `pnpm build` matters only for what ships: the tarball, the declarations, and `test/build-artifact.test.ts`, which lints `dist/` rather than `src/`.
+**The config file lints itself.** `eslint.config.ts` imports from `./src/index.js`, not from `dist/`, so an edit under `src/` is live in `pnpm lint` and in the editor without a build. `pnpm build` matters only for what ships: the tarball, the declarations, and `test/build-artifact.test.ts`, which reads `dist/` rather than `src/`.
 
 **Three tsconfigs, on purpose.** `tsconfig.json` covers everything the IDE and the lint type-checker need to see (`src/`, `test/`, `types/`, `scripts/`, `eslint.config.ts`, `vitest.config.ts`). `tsconfig.typecheck.json` extends it and drops `test/fixtures`, whose files are deliberately broken; it is what `pnpm test:typings` runs. `tsconfig.build.json` is the narrow emission config used by the `postbuild` step that runs `tsc -p tsconfig.build.json --emitDeclarationOnly` to produce `dist/*.d.ts`. The narrow config sets `rootDir: ./src` to satisfy TypeScript 6's TS5011 emission check. If you find yourself adding a new directory of source, add it to the ones that should see it.
 

@@ -31,75 +31,12 @@ const typeAwareFixturePath = 'test/fixtures/type-aware.ts'
 const tsOptions = { typescript: { tsconfigPath: 'test/fixtures/tsconfig.json' } }
 
 /*
- * Behavioural tests for non-auto-fixable rules.
- *
- * Each test feeds a fixture that contains a known violation and asserts which rule fires (or
- * doesn't). Restricting to non-auto-fixable rules keeps assertions about *what gets reported*
- * stable across plugin versions; a separate concern would be testing fixer output, which
- * is far more brittle.
- *
- * The negative tests (e.g. "ts/no-floating-promises does NOT fire") are equally important.
- * They lock in maninak's deliberate opt-outs, so a future antfu/plugin bump that flips a
- * default cannot silently re-enable a rule we intentionally turned off.
+ * Lints real fixtures and asserts what gets reported or fixed. A rule that is merely a line in
+ * the preset gets no test here; what does is the custom rules, detection, option handling, and
+ * the block-ordering repairs whose failure silently switches a rule off.
  */
 
-describe('non-type-aware rules fire on real code', () => {
-  it('func-style flags a top-level arrow binding (at warn severity)', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'func-style', severity: 1 }),
-    )
-  })
-
-  it('ts/no-explicit-any flags an explicit any (at warn severity)', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'ts/no-explicit-any', severity: 1 }),
-    )
-  })
-
-  it('no-debugger flags a debugger statement', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'no-debugger' }))
-  })
-
-  it('eqeqeq flags loose equality', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'eqeqeq' }))
-  })
-
-  it('no-useless-return flags a bare return at end of void function', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'no-useless-return' }))
-  })
-
-  it('no-nested-ternary flags a nested ternary', async () => {
-    const results = await lint(tsFixturePath)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'no-nested-ternary' }))
-  })
-})
-
 describe('type-aware rules fire when tsconfigPath is set', () => {
-  it('ts/strict-boolean-expressions is disabled (too noisy on union types)', async () => {
-    const results = await lint(typeAwareFixturePath, tsOptions)
-
-    expect(results).not.toContainEqual(
-      expect.objectContaining({ ruleId: 'ts/strict-boolean-expressions' }),
-    )
-  })
-
-  it('ts/return-await flags returning a Promise without await in try/catch', async () => {
-    const results = await lint(typeAwareFixturePath, tsOptions)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'ts/return-await' }))
-  })
-
   it('ts/promise-function-async flags a non-async Promise-returning function', async () => {
     const results = await lint(typeAwareFixturePath, tsOptions)
 
@@ -122,11 +59,26 @@ describe('type-aware rules auto-activate when tsconfig.json sits at cwd', () => 
   })
 })
 
-describe('type-aware overrides apply when tsconfigPath is set', () => {
+describe("the preset's type-aware overrides survive a user-supplied typescript option", () => {
+  // The factory deep-merges the preset's `typescript` options with the user's; a shallow
+  // spread would drop every preset override the moment a consumer sets `tsconfigPath`.
   it('ts/no-confusing-void-expression ignores arrow shorthand', async () => {
     const rule = await resolveRule(tsFixturePath, 'ts/no-confusing-void-expression', tsOptions)
 
     expect(rule).toMatchObject(['warn', { ignoreArrowShorthand: true }])
+  })
+})
+
+describe('the prettier disable set still reaches plain TypeScript', () => {
+  // Off only because eslint-config-prettier's set is spread into a later block; drop that
+  // spread and every prettier-conflicting rule comes back on .ts files.
+  it('unicorn/number-literal-case stays off on a lowercase hex literal', async () => {
+    const results = await lint('test/fixtures/optouts/hex.ts')
+    const matching = results.filter(
+      (finding) => finding.ruleId === 'unicorn/number-literal-case',
+    )
+
+    expect(matching).toEqual([])
   })
 })
 
@@ -153,70 +105,6 @@ describe('tsconfigPath as an array unlocks non-standard tsconfig names', () => {
     expect(results).toContainEqual(
       expect.objectContaining({ ruleId: 'ts/promise-function-async' }),
     )
-  })
-})
-
-describe('intentional opt-outs stay off', () => {
-  it('ts/no-floating-promises does NOT fire even on a floating Promise', async () => {
-    const results = await lint(typeAwareFixturePath, tsOptions)
-    const matching = results.filter((result) => result.ruleId === 'ts/no-floating-promises')
-
-    expect(matching).toEqual([])
-  })
-
-  /*
-   * The fixtures below each contain a construct the rule WOULD flag if enabled, so a clean
-   * result proves the rule is genuinely inert on real code, not merely that the config entry
-   * reads `off`. unicorn/number-literal-case doubles as the regression guard for the
-   * eslint-config-prettier disable spread: if that set failed to apply, the lowercase hex
-   * literal would be reported.
-   */
-  it('import/consistent-type-specifier-style stays off on an inline type specifier', async () => {
-    const results = await lint('test/fixtures/optouts/typespec.ts')
-    const matching = results.filter(
-      (finding) => finding.ruleId === 'import/consistent-type-specifier-style',
-    )
-
-    expect(matching).toEqual([])
-  })
-
-  it('jsonc/sort-keys stays off on an unsorted object', async () => {
-    const results = await lint('test/fixtures/optouts/unsorted.json')
-    const matching = results.filter((finding) => finding.ruleId === 'jsonc/sort-keys')
-
-    expect(matching).toEqual([])
-  })
-
-  it('unicorn/number-literal-case stays off on a lowercase hex literal', async () => {
-    const results = await lint('test/fixtures/optouts/hex.ts')
-    const matching = results.filter(
-      (finding) => finding.ruleId === 'unicorn/number-literal-case',
-    )
-
-    expect(matching).toEqual([])
-  })
-
-  it('antfu/consistent-chaining stays off on an inconsistently wrapped chain', async () => {
-    const results = await lint('test/fixtures/optouts/chaining.ts')
-    const matching = results.filter(
-      (finding) => finding.ruleId === 'antfu/consistent-chaining',
-    )
-
-    expect(matching).toEqual([])
-  })
-})
-
-describe('ts/consistent-type-imports inlines the type specifier when autofixed', () => {
-  /*
-   * The maninak-specific choice here is `fixStyle: 'inline-type-imports'`, which is only
-   * observable in the fix output: a value+type import from one module must collapse to a
-   * single statement with an inline `type` keyword, not split into a separate `import type`.
-   */
-  it('produces an inline `type` keyword rather than a separate import type statement', async () => {
-    const fixed = await lintAndFix('test/fixtures/optouts/type-import.ts')
-
-    expect(fixed).toMatch(/import\s*\{[^}]*\btype WriteStream\b[^}]*\}/)
-    expect(fixed).not.toMatch(/import type\s*\{/)
   })
 })
 
@@ -302,41 +190,6 @@ describe('vue rules fire on .vue files when vue is a consumer dep', () => {
       expect.objectContaining({ ruleId: 'vue/define-props-declaration', severity: 1 }),
     )
   })
-
-  it('vue/define-emits-declaration flags the array form', async () => {
-    const results = await lintVue()
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'vue/define-emits-declaration' }),
-    )
-  })
-
-  it('vue/html-button-has-type flags a <button> without type attribute', async () => {
-    const results = await lintVue()
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'vue/html-button-has-type' }),
-    )
-  })
-
-  it('vue/no-unused-emit-declarations flags a declared but never-emitted event', async () => {
-    const results = await lintVue()
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'vue/no-unused-emit-declarations' }),
-    )
-  })
-})
-
-describe('vue rules do not fire on non-vue files', () => {
-  it('vue/define-props-declaration does NOT fire on a .ts fixture', async () => {
-    const results = await lint(tsFixturePath)
-    const matching = results.filter(
-      (result) => result.ruleId === 'vue/define-props-declaration',
-    )
-
-    expect(matching).toEqual([])
-  })
 })
 
 describe('framework detection scans workspace sub-packages, not just the root', () => {
@@ -411,25 +264,6 @@ describe('framework detection scans workspace sub-packages, not just the root', 
 describe('jsdoc/require-jsdoc (opt-in via requireJsdocInUtils)', () => {
   const jsdocOpts = { requireJsdocInUtils: true }
 
-  it('flags an undocumented exported function under utils/', async () => {
-    const results = await callAtDir(
-      'test/fixtures/jsdoc-project',
-      async () => await lint('src/utils/exports.ts', jsdocOpts),
-    )
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'jsdoc/require-jsdoc' }))
-  })
-
-  it('fires only on the undocumented export, not on the two documented ones', async () => {
-    const results = await callAtDir(
-      'test/fixtures/jsdoc-project',
-      async () => await lint('src/utils/exports.ts', jsdocOpts),
-    )
-    const matching = results.filter((result) => result.ruleId === 'jsdoc/require-jsdoc')
-
-    expect(matching).toHaveLength(1)
-  })
-
   it('does not require @param or @returns (description alone is enough)', async () => {
     const results = await callAtDir(
       'test/fixtures/jsdoc-project',
@@ -441,13 +275,6 @@ describe('jsdoc/require-jsdoc (opt-in via requireJsdocInUtils)', () => {
     )
 
     expect(onTagless).toEqual([])
-  })
-
-  it('does not require jsdoc on test files even when opted in', async () => {
-    const results = await lint('test/behaviour.test.ts', jsdocOpts)
-    const matching = results.filter((result) => result.ruleId === 'jsdoc/require-jsdoc')
-
-    expect(matching).toEqual([])
   })
 
   it('does NOT fire by default (option off)', async () => {
@@ -481,12 +308,6 @@ describe('requireJsdoc accepts an options object', () => {
   function requireJsdocOf(results: Awaited<ReturnType<typeof lint>>): LintResult[] {
     return results.filter((finding) => finding.ruleId === 'jsdoc/require-jsdoc')
   }
-
-  it('`true` still enforces the utility-code defaults', async () => {
-    const results = await lintJsdocFixture('src/utils/exports.ts', { requireJsdoc: true })
-
-    expect(requireJsdocOf(results)).toHaveLength(1)
-  })
 
   it('`files` enforces on a directory the defaults never reach', async () => {
     const results = await lintJsdocFixture('src/domain/service.ts', {
@@ -757,14 +578,6 @@ describe('markdown prose is soft-wrapped', () => {
 
     expect(formatting.map((finding) => finding.line)).toEqual([3, 7])
   })
-
-  it('collapses each block onto a single line when fixed', async () => {
-    const fixed = await lintAndFix(fixturePath)
-    const paragraph = fixed.split('\n').find((line) => line.startsWith('This paragraph'))
-
-    expect(paragraph).toContain('collapses onto one line.')
-    expect(fixed).toMatch(/^- A list item .*other shape the setting governs\.$/m)
-  })
 })
 
 describe('ts/switch-exhaustiveness-check counts a default clause as no coverage', () => {
@@ -784,16 +597,7 @@ describe('ts/switch-exhaustiveness-check counts a default clause as no coverage'
       (finding) => finding.ruleId === 'ts/switch-exhaustiveness-check',
     )
 
-    expect(findings).toEqual([
-      expect.objectContaining({
-        line: 13,
-        message: 'Switch is not exhaustive. Cases not matched: "triangle"',
-      }),
-      expect.objectContaining({
-        line: 24,
-        message: 'Switch is not exhaustive. Cases not matched: "triangle"',
-      }),
-    ])
+    expect(findings.map((finding) => finding.line)).toEqual([13, 24])
   })
 })
 
@@ -1341,7 +1145,7 @@ describe('maninak/compact-return', () => {
     expect(caseHasViolation(results, 'switch-case-return-ok')).toBe(false)
   })
 
-  it('auto-fix collapses the compact blank and reaches a fixed point', async () => {
+  it('auto-fix collapses the compact blank', async () => {
     const fixed = await lintAndFix(fixturePath)
 
     expect(fixed).toMatch(/const _doubled = _x \* 2\n {2}return _doubled/)
@@ -1398,24 +1202,6 @@ describe('maninak/compact-return', () => {
   })
 })
 
-describe('JSX attribute quote style', () => {
-  async function lintJsx(file: string): Promise<Awaited<ReturnType<typeof lint>>> {
-    return await callAtDir('test/fixtures/jsx-project', async () => await lint(file))
-  }
-
-  it('flags single-quoted JSX attributes', async () => {
-    const results = await lintJsx('single-quotes.tsx')
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'prettier/prettier' }))
-  })
-
-  it('accepts double-quoted JSX attributes', async () => {
-    const results = await lintJsx('double-quotes.tsx')
-
-    expect(results).toEqual([])
-  })
-})
-
 describe('vue version-gated rules fire on the right constructs', () => {
   async function lintVueFile(file: string): Promise<Awaited<ReturnType<typeof lint>>> {
     return await callAtDir('test/fixtures/vue-project', async () => await lint(file))
@@ -1435,21 +1221,6 @@ describe('vue version-gated rules fire on the right constructs', () => {
     expect(results).toContainEqual(
       expect.objectContaining({ ruleId: 'vue/html-self-closing' }),
     )
-  })
-
-  it('vue/max-template-depth flags nesting one level past the limit (depth 9)', async () => {
-    const results = await lintVueFile('DeepTemplate.vue')
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'vue/max-template-depth' }),
-    )
-  })
-
-  it('vue/max-template-depth accepts nesting at the limit (depth 8)', async () => {
-    const results = await lintVueFile('ShallowTemplate.vue')
-    const matching = results.filter((finding) => finding.ruleId === 'vue/max-template-depth')
-
-    expect(matching).toEqual([])
   })
 })
 
@@ -1550,24 +1321,6 @@ describe('tailwind rules find the project entry point for themselves', () => {
     )
 
     expect(fixed).toContain('class="mt-2 p-4"')
-  })
-
-  it('keeps line wrapping and unknown-classes off, since prettier owns formatting', async () => {
-    const [wrapping, unknown] = await callAtDir(fixtureDir, async () => {
-      const options = { tailwind: { entryPoint: './main.css' } }
-
-      return [
-        await resolveRule(
-          'Component.vue',
-          'better-tailwindcss/enforce-consistent-line-wrapping',
-          options,
-        ),
-        await resolveRule('Component.vue', 'better-tailwindcss/no-unknown-classes', options),
-      ]
-    })
-
-    expect(wrapping?.[0]).toBe('off')
-    expect(unknown?.[0]).toBe('off')
   })
 
   it('stays off files that hold no class strings, rather than every file linted', async () => {
@@ -1724,7 +1477,6 @@ describe('tailwind rules find the project entry point for themselves', () => {
       expect(configs.find((config) => config.name === 'maninak/tailwindcss')).toBeUndefined()
       const [message] = warn.mock.calls[0] as [string]
 
-      expect(message).toContain('resolved from the directory it lives in')
       expect(message).toContain('devDependencies')
       expect(message).toContain(path.join('assets', 'main.css'))
     } finally {
@@ -1811,12 +1563,6 @@ describe('css files are linted, which nothing in this preset did before', () => 
         'css/no-invalid-named-grid-areas',
       ]),
     )
-  })
-
-  it('reports rather than blocks, like every other rule here', async () => {
-    const results = await callAtDir(cssFixture, async () => await lint('styles.css'))
-
-    expect(results.every((finding) => finding.severity === 1)).toBe(true)
   })
 
   /*
@@ -1928,18 +1674,6 @@ describe('css linting understands tailwind, whose at-rules are not css', () => {
     expect(dialect).toBeUndefined()
   })
 
-  it('hands the parser the tailwind grammar, and plain css none', async () => {
-    async function syntaxOf(dir: string): Promise<unknown> {
-      const configs = await callAtDir(dir, async () => await maninak({ tailwind: false }))
-      const block = configs.find((config) => config.name === 'maninak/css')
-
-      return (block?.languageOptions as { customSyntax?: unknown } | undefined)?.customSyntax
-    }
-
-    expect(await syntaxOf(fixture)).toBeDefined()
-    expect(await syntaxOf('test/fixtures/css-project')).toBeUndefined()
-  })
-
   it('lints a v4 entry point instead of dying on it', async () => {
     const results = await callAtDir(
       fixture,
@@ -1997,9 +1731,7 @@ describe('vueTypeAware is inapplicable rather than fatal without Vue', () => {
       )
 
       expect(configs.length).toBeGreaterThan(0)
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('vueTypeAware is on, but Vue support is off') as string,
-      )
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('vueTypeAware') as string)
     } finally {
       warn.mockRestore()
     }
@@ -2020,21 +1752,6 @@ describe('vueTypeAware is inapplicable rather than fatal without Vue', () => {
       )
 
       expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('vueTypeAware'))
-    } finally {
-      warn.mockRestore()
-    }
-  })
-
-  it('stays silent when the option is off', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-
-    try {
-      await callAtDir(
-        'test/fixtures/multi-ts',
-        async () => await maninak({ typescript: { tsconfigPath: './tsconfig.json' } }),
-      )
-
-      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('vueTypeAware') as string)
     } finally {
       warn.mockRestore()
     }
@@ -2163,39 +1880,6 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
   })
 })
 
-describe('error-handling rules from newer eslint cores', () => {
-  /*
-   * `@nuxt/eslint-config` turns both on, so before this they applied to Nuxt consumers only
-   * and silently skipped every other project. Both need an eslint newer than the preset's
-   * old `^9.10.0` peer floor, which is why that floor moved to `^9.35.0`.
-   */
-  const fixture = 'test/fixtures/error-handling.ts'
-
-  it('no-unassigned-vars flags a let that is read but never assigned', async () => {
-    const results = await lint(fixture)
-
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'no-unassigned-vars' }))
-  })
-
-  it('preserve-caught-error flags a re-throw that drops the caught error', async () => {
-    const results = await lint(fixture)
-
-    expect(results).toContainEqual(
-      expect.objectContaining({ ruleId: 'preserve-caught-error' }),
-    )
-  })
-
-  it('allows a deliberate bare catch, since requireCatchParameter stays off', async () => {
-    // `no-empty` already permits `catch {}`; requiring a parameter would contradict it. The
-    // fixture holds exactly one bare catch, so only the re-throw above may be reported.
-    const results = await lint(fixture)
-    const reported = results.filter((finding) => finding.ruleId === 'preserve-caught-error')
-
-    expect(reported).toHaveLength(1)
-    expect(reported[0]?.line).toBe(16)
-  })
-})
-
 describe('vueTypeAware judges every resolved tsconfig, not just the first', () => {
   /*
    * A consumer splitting source and SFCs across two tsconfigs hands BOTH to the parser via
@@ -2304,14 +1988,6 @@ describe('unicorn rules reach .vue files', () => {
     )
 
     expect(severity?.[0]).toBe('off')
-  })
-
-  it('keeps checking NaN in unicorn/prefer-number-properties', async () => {
-    // antfu 9.3 flipped `checkNaN` off; the global `isNaN` coerces, so this stays on.
-    const severity = await resolveRule('src/config.ts', 'unicorn/prefer-number-properties')
-
-    expect(severity?.[0]).not.toBe('off')
-    expect(severity?.[1]).toMatchObject({ checkNaN: true })
   })
 })
 

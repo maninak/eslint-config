@@ -1,5 +1,4 @@
 // Fixture: stable input for behavioural rule tests. Do not refactor.
-// Each block here intentionally trips one or more rules listed in tests.
 
 // func-style: declaration form preferred; bound arrows flagged.
 const arrowBinding = () => 'flagged by func-style'
