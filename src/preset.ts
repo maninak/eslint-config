@@ -464,7 +464,7 @@ export default async function buildPreset(
         // joins), so it cannot loop against `jsdoc-oneline` above, which only collapses blocks
         // already within the width.
         'maninak/jsdoc-max-len': ['warn', { maxColumns: printWidth }],
-        'antfu/if-newline': 'warn',
+        'antfu/if-newline': 'off', // conflict with prettier, and `curly: 'all'` owns braceless ifs
         'antfu/import-dedupe': 'warn',
         'antfu/top-level-function': 'warn',
         'antfu/consistent-chaining': 'off', // conflict with prettier

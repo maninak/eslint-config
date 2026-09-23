@@ -1949,10 +1949,11 @@ describe('brace style survives the prettier block that would silently disable it
    * no brace enforcement at all, under a comment claiming the net behaviour was unchanged, so
    * these assert the rule reaches a real lint rather than merely appearing in the config.
    */
-  it('curly fires on a braceless single-statement if in TypeScript', async () => {
-    const results = await lint('test/fixtures/curly.ts')
+  // `antfu/if-newline` would split the same `if` onto two lines and prettier join it back
+  it('--fix braces a single-statement if in TypeScript without looping', async () => {
+    const fixed = await lintAndFix('test/fixtures/curly.ts')
 
-    expect(results).toContainEqual(expect.objectContaining({ ruleId: 'curly' }))
+    expect(fixed).toContain('  if (value > 0) {\n    return 1\n  }\n')
   })
 
   it('curly fires inside an SFC too, where the prettier-vue block also spreads that set', async () => {
