@@ -18,6 +18,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Fixed
 
+- `require('@maninak/eslint-config')` now works: it loads the ES module build through Node's native `require()` of ES modules, and `.default` is the factory. The separate CommonJS build it used to load threw `TypeError: Function.prototype.apply was called on [object Module]` on the first call, and is no longer shipped.
 - Linting a `.vue` file that Prettier would reformat now reports the formatting diff on ESLint 10. It used to crash with `TypeError: context.getSourceCode is not a function`.
 - Formatting markdown no longer deletes the spaces around inline code when the paragraph contains a `$` elsewhere. `` `$BAR` from `c.sh` `` used to become `` `$BAR`from`c.sh` ``.
 - Tailwind stylesheets using `@apply` with an opacity modifier such as `bg-red-500/50`, or a `@utility` that mixes declarations with nested rules, now parse. They used to fail with a parse error.

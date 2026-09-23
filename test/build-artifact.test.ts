@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { globSync } from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
@@ -148,26 +149,20 @@ describe('framework-specific plugins are loaded lazily, not at config-module loa
     'eslint-plugin-prettier-vue',
     'eslint-plugin-better-tailwindcss',
   ] as const
-  const distFiles = ['dist/index.js', 'dist/index.cjs'] as const
+  const distFile = 'dist/index.js'
 
-  for (const distFile of distFiles) {
-    for (const plugin of LAZY_PLUGINS) {
-      it(`${distFile} reaches ${plugin} only through a dynamic import`, () => {
-        const source = readFileSync(distFile, 'utf-8')
+  for (const plugin of LAZY_PLUGINS) {
+    it(`${distFile} reaches ${plugin} only through a dynamic import`, () => {
+      const source = readFileSync(distFile, 'utf-8')
 
-        expect(source, `${plugin} is missing from ${distFile} entirely`).toContain(
-          `import("${plugin}")`,
-        )
+      expect(source, `${plugin} is missing from ${distFile} entirely`).toContain(
+        `import("${plugin}")`,
+      )
 
-        expect(source, `${plugin} is statically required in ${distFile}`).not.toContain(
-          `require("${plugin}")`,
-        )
-
-        expect(source, `${plugin} is statically imported in ${distFile}`).not.toContain(
-          `from "${plugin}"`,
-        )
-      })
-    }
+      expect(source, `${plugin} is statically imported in ${distFile}`).not.toContain(
+        `from "${plugin}"`,
+      )
+    })
   }
 })
 
@@ -180,7 +175,7 @@ describe('framework-specific plugins are loaded lazily, not at config-module loa
  * and nothing else here notices: lint, tests and the build all stay green.
  */
 describe('the published declarations resolve each other', () => {
-  const declarations = globSync(['dist/**/*.d.ts', 'dist/**/*.d.cts'], { absolute: true })
+  const declarations = globSync(['dist/**/*.d.ts'], { absolute: true })
 
   it('emits declarations at all, so the check below cannot pass vacuously', () => {
     expect(declarations.length).toBeGreaterThan(5)
@@ -195,7 +190,7 @@ describe('the published declarations resolve each other', () => {
       const missing = specifiers.filter((specifier) => {
         const resolved = path.resolve(path.dirname(declaration), specifier)
 
-        return !['.d.ts', '.d.cts', '.ts', '.js'].some((extension) =>
+        return !['.d.ts', '.ts', '.js'].some((extension) =>
           existsSync(resolved.replace(/\.[cm]?js$/, '') + extension),
         )
       })
@@ -203,4 +198,20 @@ describe('the published declarations resolve each other', () => {
       expect(missing).toEqual([])
     })
   }
+})
+
+/*
+ * A CommonJS consumer reaches the ESM build through Node's `require(esm)`. A `require` export
+ * condition pointing anywhere else would shadow it, as the old tsup CJS build did: it loaded,
+ * then threw on the first call because it received antfu's module namespace, not its factory.
+ */
+describe('the package loads through require()', () => {
+  it('require() by package name yields a factory that builds a config', async () => {
+    const required = createRequire(import.meta.url)('@maninak/eslint-config') as {
+      default: (options: { tailwind: false }) => Promise<unknown[]>
+    }
+    const config = await required.default({ tailwind: false })
+
+    expect(config.length).toBeGreaterThan(10)
+  })
 })
