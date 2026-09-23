@@ -14,8 +14,14 @@ export async function getNuxtConfigs(): Promise<Parameters<typeof antfu>['1'][]>
     // one key, so we drop the offending nuxt block and let antfu's import rules
     // continue to apply.
     return arr.filter((block) => !block?.plugins?.['import']).map(makeNuxtGlobsWorkspaceWide)
-  } catch {
-    // @nuxt/eslint-config not installed; skip silently
+  } catch (error) {
+    // `@nuxt/eslint-config` is a dependency of this package, so any failure here is a real one
+    console.warn(
+      `[@maninak/eslint-config] Nuxt was detected, but its official ESLint config failed to ` +
+        `load, so the Nuxt rules and convention-file exemptions are off:`,
+      error,
+    )
+
     return []
   }
 }
