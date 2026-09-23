@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import semver from 'semver'
 import { globSync } from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
 
@@ -68,42 +69,25 @@ describe('peer declarations match what the bundled plugins demand', () => {
     return manifests
   }
 
-  /*
-   * The lowest version a range admits, as one comparable number. Minor and patch are optional
-   * because a dependency may spell its range `^9` or `>=10`: reading only full `x.y.z` triples
-   * made this guard throw a TypeError on such a range instead of reporting, which is a gate
-   * failing as a crash rather than as an answer.
-   */
-  function readRangeFloor(range: string): number {
-    const ranks = [...range.matchAll(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/g)].map(
-      (match) => Number(match[1]) * 1e6 + Number(match[2] ?? 0) * 1e3 + Number(match[3] ?? 0),
-    )
-
-    expect(ranks.length, `no version found in range "${range}"`).toBeGreaterThan(0)
-
-    return Math.min(...ranks)
-  }
-
   it('asks for the same tailwindcss range the tailwind plugin does', () => {
     const plugin = readManifest('eslint-plugin-better-tailwindcss')
 
     expect(own.peerDependencies['tailwindcss']).toBe(plugin.peerDependencies?.['tailwindcss'])
   })
 
-  it('asks for an eslint no older than every bundled plugin needs', () => {
-    const ourFloor = readRangeFloor(own.peerDependencies['eslint']!)
+  it('asks only for eslint versions every bundled plugin accepts', () => {
+    const ours = own.peerDependencies['eslint']!
 
     for (const { name, version, peerDependencies } of listProductionManifests()) {
       const required = peerDependencies?.['eslint']
-      // `*` and friends name no version, so they set no floor
-      if (!required || !/\d/.test(required)) {
+      if (!required) {
         continue
       }
 
       expect(
-        ourFloor,
-        `our eslint peer floor is below what ${name}@${version} needs (${required})`,
-      ).toBeGreaterThanOrEqual(readRangeFloor(required))
+        semver.subset(ours, required),
+        `our eslint peer range ${ours} admits versions ${name}@${version} rejects (${required})`,
+      ).toBe(true)
     }
   })
 
@@ -112,19 +96,19 @@ describe('peer declarations match what the bundled plugins demand', () => {
    * below what the bundled plugins declare: a Node 18 consumer installed cleanly and then hit
    * an unsupported runtime the first time a dynamic plugin import ran.
    */
-  it('claims a node floor no older than every bundled plugin needs', () => {
-    const ourFloor = readRangeFloor(own.engines.node)
+  it('claims only node versions every bundled plugin supports', () => {
+    const ours = own.engines.node
 
     for (const { name, version, engines } of listProductionManifests()) {
       const required = engines?.node
-      if (!required || !/\d/.test(required)) {
+      if (!required) {
         continue
       }
 
       expect(
-        ourFloor,
-        `our engines.node floor is below what ${name}@${version} needs (${required})`,
-      ).toBeGreaterThanOrEqual(readRangeFloor(required))
+        semver.subset(ours, required),
+        `our engines.node ${ours} admits versions ${name}@${version} rejects (${required})`,
+      ).toBe(true)
     }
   })
 })
