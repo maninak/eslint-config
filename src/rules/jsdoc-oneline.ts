@@ -15,7 +15,7 @@ const DEFAULT_MAX_COLUMNS = 80
  * - Non-JSDoc block comments (a `/*` that is not `/**`) and line comments.
  *
  * The print width is read from the first rule option, defaulting to 80, so a consumer can pass
- * the same value used for `max-len` / prettier `printWidth`.
+ * the same value used for prettier's `printWidth`.
  */
 const jsdocOneline: Rule.RuleModule = {
   meta: {

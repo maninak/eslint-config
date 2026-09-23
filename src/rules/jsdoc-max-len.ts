@@ -20,7 +20,7 @@ const DEFAULT_MAX_COLUMNS = 95
  * - lines with an inline `{@tag ...}`, a markdown table (a `|`), or the closing `*\/` on them;
  * - lines whose single longest word cannot itself fit, e.g. a long URL: no break would help.
  *
- * The limit is the first option's `maxColumns` (default 95), like `max-len` / `printWidth`.
+ * The limit is the first option's `maxColumns` (default 95), like prettier's `printWidth`.
  */
 const jsdocMaxLen: Rule.RuleModule = {
   meta: {

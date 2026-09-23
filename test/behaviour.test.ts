@@ -196,8 +196,8 @@ describe('framework detection scans workspace sub-packages, not just the root', 
   /*
    * The fixture is a pnpm workspace whose root package.json declares no framework; `vue` and
    * `nuxt` live in `packages/web`. Detecting them across the workspace is what lets a plain
-   * `maninak()` lint `.vue` files without the consumer passing `vue: true` or a `max-len`
-   * override, which was the recurring per-repo workaround.
+   * `maninak()` lint `.vue` files without the consumer passing `vue: true`, which was the
+   * recurring per-repo workaround.
    */
   async function lintMonorepoVue(): Promise<Awaited<ReturnType<typeof lint>>> {
     return await callAtDir(
@@ -212,16 +212,6 @@ describe('framework detection scans workspace sub-packages, not just the root', 
     expect(results).toContainEqual(
       expect.objectContaining({ ruleId: 'vue/define-props-declaration' }),
     )
-  })
-
-  it('turns max-len off for .vue so a long unwrappable template line is not flagged', async () => {
-    // Without workspace detection the maninak Vue blocks (which hand formatting to
-    // prettier-vue and thus disable max-len) never activate here, so the long <p title="...">
-    // line would be reported. This proves the whole Vue block, not just antfu's parser, is on.
-    const results = await lintMonorepoVue()
-    const maxLen = results.filter((finding) => finding.ruleId === 'max-len')
-
-    expect(maxLen).toEqual([])
   })
 
   it('disables vue/no-undef-components when nuxt is present in the workspace', async () => {

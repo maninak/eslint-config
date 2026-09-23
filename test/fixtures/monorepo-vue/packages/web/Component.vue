@@ -8,5 +8,4 @@ defineProps({ label: { type: String, required: true } })
   <button>{{ label }}</button>
   <!-- CustomWidget is undefined; under Nuxt vue/no-undef-components is off, so no report -->
   <CustomWidget />
-  <p title="a deliberately long unwrappable attribute value that runs well past the ninety-five column print width for sure">{{ label }}</p>
 </template>

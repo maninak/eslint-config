@@ -2,6 +2,12 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
+## Unreleased
+
+### Changed
+
+- `.svelte.ts` and `.svelte.js` files no longer warn about lines over 95 columns. No other file type did.
+
 ## 0.5.0 (2026-08-14)
 
 ### Breaking

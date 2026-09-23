@@ -4,9 +4,6 @@ import type { Config as PrettierConfig } from 'prettier'
 import {
   GLOB_CSS,
   GLOB_JS,
-  GLOB_JSON,
-  GLOB_JSON5,
-  GLOB_JSONC,
   GLOB_JSX,
   GLOB_SRC,
   GLOB_SVELTE,
@@ -328,19 +325,6 @@ export default async function buildPreset(): Promise<
           { blankLine: 'always', prev: 'multiline-expression', next: 'function' },
         ],
         'id-length': ['warn', { min: 2, max: 50, exceptions: ['i', 'j', 'x', 'y', 'z', '_'] }],
-        'max-len': [
-          'warn',
-          {
-            code: maxColumnsPerLine,
-            tabWidth: 2,
-            ignoreComments: true,
-            ignoreTrailingComments: true,
-            ignoreTemplateLiterals: true, // TODO: remove once prettier resolves https://github.com/prettier/prettier/issues/3368
-            ignoreRegExpLiterals: true,
-            ignoreUrls: true,
-            ignorePattern: '^\\s*:?(?:class|style)=".+"',
-          },
-        ],
         'no-restricted-imports': [
           'error',
           {
@@ -435,10 +419,10 @@ export default async function buildPreset(): Promise<
         // `multiline-blocks` leaves single-line blocks with stray interior spaces intact, so
         // this owns the whole normalization to guarantee every variant converges identically.
         'maninak/jsdoc-oneline': ['warn', { maxColumns: maxColumnsPerLine }],
-        // Wrap any JSDoc line past the print width onto continuation lines. `max-len` sets
-        // `ignoreComments: true`, so comments get no width enforcement otherwise; this fills
-        // that gap with a fixer. Split-only (never joins), so it cannot loop against
-        // `jsdoc-oneline` above, which only collapses blocks already within the width.
+        // Wrap any JSDoc line past the print width onto continuation lines. Prettier never
+        // wraps comments and `max-len` is off, so nothing else bounds them. Split-only (never
+        // joins), so it cannot loop against `jsdoc-oneline` above, which only collapses blocks
+        // already within the width.
         'maninak/jsdoc-max-len': ['warn', { maxColumns: maxColumnsPerLine }],
         'antfu/if-newline': 'warn',
         'antfu/import-dedupe': 'warn',
@@ -579,16 +563,6 @@ export default async function buildPreset(): Promise<
         'ts/no-explicit-any': 'off',
         'unused-imports/no-unused-imports': 'off',
         'unused-imports/no-unused-vars': 'off',
-      },
-    },
-    {
-      /*
-       * Rules for JSON-type files
-       * ======================================================================================
-       */
-      files: [GLOB_JSON, GLOB_JSON5, GLOB_JSONC],
-      rules: {
-        'max-len': 'off',
       },
     },
     /*
