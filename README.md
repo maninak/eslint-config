@@ -544,4 +544,4 @@ Every bit, a kind message included, makes maintaining this and my other open-sou
 
 ## License
 
-[MIT](./LICENCE) License &copy; 2019-PRESENT [Kostis Maninakis](https://maninak.github.io)
+[MIT](./LICENCE) License &copy; 2019-PRESENT [Kostis Maninakis](https://maninak.com)
