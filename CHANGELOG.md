@@ -2,7 +2,7 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
-## Unreleased
+## 0.6.0 (2026-09-25)
 
 ### Breaking
 
@@ -20,7 +20,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 - `vue/require-default-prop` now reports an optional `defineModel()` that is not boolean and has no default.
 - A few rules report more than before. `ts/unified-signatures` reports identical overloads. `ts/no-misused-promises` reports unions holding several promise types. `css/use-baseline` checks CSS-wide keywords such as `revert-layer`. `css/use-baseline` and `css/font-family-fallbacks` also check names written in uppercase. `css/no-duplicate-keyframe-selectors` catches selectors that are equivalent but spelled differently.
 - `--fix` now reorders `@param` tags to match the function signature.
-- `.svelte.ts` and `.svelte.js` files no longer warn about lines over 95 columns. No other file type did.
+- `.svelte`, `.svelte.ts` and `.svelte.js` files no longer warn about lines over 95 columns. No other file type did.
 
 ### Fixed
 
