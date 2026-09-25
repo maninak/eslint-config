@@ -2,8 +2,3 @@ allowBuilds:
   esbuild: true
   simple-git-hooks: true
   unrs-resolver: true
-
-# 3.9.9 fixes a markdown bug where formatting deletes the spaces around inline code, and our
-# `proseWrap: 'never'` output hits it. Drop this once 3.9.9 is past the release-age cutoff.
-minimumReleaseAgeExclude:
-  - prettier@3.9.9
