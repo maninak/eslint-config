@@ -69,11 +69,13 @@ TypeScript 6 added TS5011 (explicit `rootDir` required when `outDir` is set and 
 ## Release process
 
 ```bash
-# bump version in package.json (or npm version <patch|minor|major>)
+# rename `## Unreleased` in CHANGELOG.md to `## <version> (<date>)` and commit it
 npm version <patch|minor|major>    # runs preversion: verify-deps, lint, test, build,
                                    # build-artifact test, publint
 pnpm publish                       # runs prepublishOnly: build + publint, then publishes
-                                   # postpublish pushes the version tag
+                                   # postpublish pushes all tags to origin
+git push origin master             # postpublish pushes no branch
+git push rad master --tags         # Radicle gets neither otherwise
 ```
 
 Before publishing a new major or significant minor, install the tarball in `cytechmobile/radicle-vscode-extension` and any other known consumer on throwaway branches and verify lint stays clean. The lint-on-itself check in this repo proves the config loads, but it does not prove every consumer-side rule still applies the way we expect.
