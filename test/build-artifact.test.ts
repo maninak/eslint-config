@@ -1,5 +1,15 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
 import semver from 'semver'
 import { globSync } from 'tinyglobby'
@@ -190,5 +200,87 @@ describe('the prettier options are published for the prettier binary', () => {
     const source = await import('../src/prettier.js')
 
     expect(published.default).toEqual(source.default)
+  })
+})
+
+/*
+ * Importing the package registers a process-wide resolve hook, before antfu's own plugins load,
+ * so this runs in a child process. Each project holds a stub `typescript` reporting a version.
+ */
+describe('typescript resolves to the bundled TypeScript 6 only where a project is on 7', () => {
+  function makeProjectWithTypescript(root: string, version: string): string {
+    const dir = path.join(root, `ts-${version}`)
+    const tsDir = path.join(dir, 'node_modules', 'typescript')
+    mkdirSync(tsDir, { recursive: true })
+    writeFileSync(
+      path.join(tsDir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version,
+        exports: { './package.json': './package.json', '.': './index.cjs' },
+      }),
+    )
+    const majorMinor = version.split('.').slice(0, 2).join('.')
+    writeFileSync(
+      path.join(tsDir, 'index.cjs'),
+      `module.exports = { versionMajorMinor: '${majorMinor}' }`,
+    )
+    writeFileSync(
+      path.join(dir, 'probe.mjs'),
+      `import ts from 'typescript'\nexport default ts.versionMajorMinor\n`,
+    )
+
+    return dir
+  }
+
+  it('redirects require() and import() from a TypeScript 7 project once the package is imported', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'maninak-ts7-'))
+
+    try {
+      const ts7 = makeProjectWithTypescript(root, '7.0.2')
+      const ts5 = makeProjectWithTypescript(root, '5.9.3')
+      const script = `
+        import { createRequire } from 'node:module'
+        import { pathToFileURL } from 'node:url'
+        import path from 'node:path'
+        import nodeModule from 'node:module'
+        const events = []
+        const register = nodeModule.registerHooks
+        nodeModule.registerHooks = (hooks) => {
+          events.push('bridge')
+          return register(hooks)
+        }
+        nodeModule.syncBuiltinESMExports()
+        register({
+          resolve(specifier, context, next) {
+            if (specifier === '@typescript-eslint/eslint-plugin') events.push('plugin')
+            return next(specifier, context)
+          },
+        })
+        await import(${JSON.stringify(path.resolve('dist/index.js'))})
+        const seen = {}
+        for (const dir of ${JSON.stringify([ts7, ts5])}) {
+          const required = createRequire(path.join(dir, 'probe.cjs'))('typescript')
+          const imported = (await import(pathToFileURL(path.join(dir, 'probe.mjs')).href)).default
+          seen[path.basename(dir)] = [required.versionMajorMinor, imported]
+        }
+        console.log(JSON.stringify({ seen, firstEvents: events.slice(0, 2) }))
+      `
+      const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+      const { seen, firstEvents } = JSON.parse(output.trim().split('\n').at(-1)!) as {
+        seen: Record<string, string[]>
+        firstEvents: string[]
+      }
+
+      expect(seen).toEqual({ 'ts-7.0.2': ['6.0', '6.0'], 'ts-5.9.3': ['5.9', '5.9'] })
+      // A plugin antfu imports loads typescript-eslint as it evaluates, so the bridge goes first.
+      // If only 'bridge' shows, nothing loads typescript-eslint at import any more, so drop this.
+      expect(firstEvents).toEqual(['bridge', 'plugin'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

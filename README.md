@@ -194,6 +194,8 @@ The three groups below are independent of each other. A is the baseline this pre
 
 > _Group B options can each surface latent bugs you didn't know existed. Turn them on one at a time on an existing codebase, fix what surfaces, then move on. Greenfield projects can enable all of B from day one._
 
+A project whose root `node_modules` has TypeScript 7 gets type-aware linting with no setup. typescript-eslint cannot load TypeScript 7 yet, so its rules check your code with the TypeScript 6 the preset ships. TypeScript 6 rejects the TypeScript 7 options `checkers`, `singleThreaded` and `deduplicatePackages`, and every file then fails with `Could not read Project Service default project`, so pass those to `tsc` on the command line. Under Yarn Plug'n'Play, set `nodeLinker: node-modules`, because the TypeScript 6 copy does not get Yarn's patch.
+
 ### 8. Pre-commit hooks
 
 Install the hook runner and the staged-file linter:

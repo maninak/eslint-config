@@ -49,7 +49,7 @@
   "scripts": {
     "verify-deps": "npx pnpm i --frozen-lockfile --prefer-offline",
     "prepare": "node scripts/ensure-pnpm.mjs && node scripts/install-hooks.mjs",
-    "build": "tsup src/index.ts src/prettier.ts --format esm --sourcemap --clean",
+    "build": "tsup src/index.ts src/prettier.ts src/register-typescript6-bridge.ts --format esm --sourcemap --clean",
     "postbuild": "tsc -p tsconfig.build.json --emitDeclarationOnly",
     "lint": "eslint . --max-warnings 0 --no-warn-ignored --cache --cache-strategy content --cache-location node_modules/.cache/eslint --concurrency=auto",
     "pretest": "npm run build",
@@ -64,7 +64,7 @@
   "peerDependencies": {
     "eslint": "^10.4.0",
     "tailwindcss": "^3.3.0 || ^4.1.17",
-    "typescript": "^5.4.0 || ^6.0.0"
+    "typescript": "^5.4.0 || ^6.0.0 || ^7.0.0"
   },
   "peerDependenciesMeta": {
     "tailwindcss": {
@@ -89,6 +89,7 @@
     "tailwind-csstree": "^0.4.1",
     "tinyglobby": "^0.2.17",
     "ts-deepmerge": "^8.0.0",
+    "typescript6": "npm:typescript@~6.0.3",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
