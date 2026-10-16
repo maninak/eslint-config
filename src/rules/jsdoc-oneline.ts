@@ -96,7 +96,7 @@ const jsdocOneline: Rule.RuleModule = {
 
       const startColumn = comment.loc?.start.column ?? 0
       const isAlreadySingleLine = comment.loc?.start.line === comment.loc?.end.line
-      const currentText = src.getText(comment as never)
+      const currentText = src.getText(comment)
 
       if (isAlreadySingleLine && currentText === singleLine) {
         return

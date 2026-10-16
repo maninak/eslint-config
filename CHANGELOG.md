@@ -2,6 +2,17 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
+## Unreleased
+
+### Fixed
+
+- A stylesheet using `@supports selector(...)` or `@supports (--custom: value)` no longer crashes the lint. It used to fail with a `TypeError` from `css/use-baseline`.
+- The Tailwind rules now check class names inside a type assertion such as `as const`, or a `satisfies` expression. `better-tailwindcss/no-concatenated-classes` no longer reports a `${classes ?? 'rounded'}` or `||` fallback inside a class string.
+
+### Security
+
+- Linting a markdown file with a very large table no longer takes tens of seconds. A 4,000-row table took about a second, and each doubling of its rows took four times as long. The preset now ships Prettier 3.9.10, which fixes advisory [GHSA-4cm8-f57v-mqm6](https://github.com/prettier/prettier/security/advisories/GHSA-4cm8-f57v-mqm6).
+
 ## 0.6.0 (2026-09-25)
 
 ### Breaking

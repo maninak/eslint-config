@@ -140,10 +140,10 @@ async function buildCssBlocks(
         'css/no-invalid-properties': ['warn', { allowUnknownVariables: true }],
 
         /*
-         * Under `tailwind-csstree` this rule still misreads ordinary Tailwind: a `@utility`
-         * declaration whose value uses `var()` is an "unknown descriptor", a functional
+         * Under `tailwind-csstree` this rule misreads ordinary Tailwind: a functional
          * `@utility tab-*` is an invalid prelude, and `--value()` / `--theme()` are invalid
-         * values. That is every custom utility a project defines.
+         * values, still on @eslint/css 2.0.1 with tailwind-csstree 0.4.1. Revisit when either
+         * one learns Tailwind's functional utilities.
          */
         ...(customSyntax === undefined ? {} : { 'css/no-invalid-at-rules': 'off' }),
       },
