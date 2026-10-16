@@ -30,12 +30,6 @@ const tsFixturePath = 'test/fixtures/typescript.ts'
 const typeAwareFixturePath = 'test/fixtures/type-aware.ts'
 const tsOptions = { typescript: { tsconfigPath: 'test/fixtures/tsconfig.json' } }
 
-/*
- * Lints real fixtures and asserts what gets reported or fixed. A rule that is merely a line in
- * the preset gets no test here; what does is the custom rules, detection, option handling, and
- * the block-ordering repairs whose failure silently switches a rule off.
- */
-
 describe('type-aware rules fire when tsconfigPath is set', () => {
   it('ts/promise-function-async flags a non-async Promise-returning function', async () => {
     const results = await lint(typeAwareFixturePath, tsOptions)
@@ -60,8 +54,8 @@ describe('type-aware rules auto-activate when tsconfig.json sits at cwd', () => 
 })
 
 describe("the preset's type-aware overrides survive a user-supplied typescript option", () => {
-  // The factory deep-merges the preset's `typescript` options with the user's; a shallow
-  // spread would drop every preset override the moment a consumer sets `tsconfigPath`.
+  // The factory deep-merges the preset's `typescript` options with the user's, since a shallow
+  // spread would drop every preset override the moment a consumer sets `tsconfigPath`
   it('ts/no-confusing-void-expression ignores arrow shorthand', async () => {
     const rule = await resolveRule(tsFixturePath, 'ts/no-confusing-void-expression', tsOptions)
 
@@ -70,8 +64,8 @@ describe("the preset's type-aware overrides survive a user-supplied typescript o
 })
 
 describe('the prettier disable set still reaches plain TypeScript', () => {
-  // Off only because eslint-config-prettier's set is spread into a later block; drop that
-  // spread and every prettier-conflicting rule comes back on .ts files.
+  // The rule is off only because eslint-config-prettier's set is spread into a later block.
+  // Dropping that spread brings every prettier-conflicting rule back on .ts files.
   it('unicorn/number-literal-case stays off on a lowercase hex literal', async () => {
     const results = await lint('test/fixtures/optouts/hex.ts')
     const matching = results.filter(
@@ -147,8 +141,8 @@ describe('maninak/prefer-concise-async-arrow', () => {
   it('preserves the return-type annotation and typed params in the fix', async () => {
     const fixed = await lintAndFix(fixturePath)
 
-    // Body-only replacement keeps `: Promise<void>` and the typed param; a from-scratch
-    // reconstruction of the node from `node.params` would have dropped both.
+    // Body-only replacement keeps `: Promise<void>` and the typed param, which a from-scratch
+    // reconstruction of the node from `node.params` would drop
     expect(fixed).toContain('async (): Promise<void> => await teardown()')
     expect(fixed).toContain('async (count: number): Promise<void> => await consume(count)')
   })
@@ -194,10 +188,8 @@ describe('vue rules fire on .vue files when vue is a consumer dep', () => {
 
 describe('framework detection scans workspace sub-packages, not just the root', () => {
   /*
-   * The fixture is a pnpm workspace whose root package.json declares no framework; `vue` and
-   * `nuxt` live in `packages/web`. Detecting them across the workspace is what lets a plain
-   * `maninak()` lint `.vue` files without the consumer passing `vue: true`, which was the
-   * recurring per-repo workaround.
+   * The fixture is a pnpm workspace whose root package.json declares no framework, with `vue`
+   * and `nuxt` in `packages/web`, so a plain `maninak()` must find them across the workspace.
    */
   async function lintMonorepoVue(): Promise<Awaited<ReturnType<typeof lint>>> {
     return await callAtDir(
@@ -222,7 +214,7 @@ describe('framework detection scans workspace sub-packages, not just the root', 
   })
 
   it('keeps vue/no-undef-components ON for a plain (non-nuxt) Vue project', async () => {
-    // The paired assertion that makes the nuxt-off case above non-vacuous: the identical
+    // This pairs with the nuxt-off case above to keep it non-vacuous. The identical
     // undefined-component construct MUST still report in a Vue project without nuxt.
     const results = await callAtDir(
       'test/fixtures/vue-project',
@@ -235,10 +227,9 @@ describe('framework detection scans workspace sub-packages, not just the root', 
   })
 
   it('exempts a nested Nuxt convention file (pages/) from vue/multi-word-component-names', async () => {
-    // Nuxt dictates single-word names for pages/layouts/error/app files, so its config turns
-    // vue/multi-word-component-names off for them. Those globs are root-anchored, so a Nuxt
-    // app in a sub-package (packages/web here) needs the globs broadened to match. Without
-    // that, `pages/index.vue` gets flagged with a name it cannot legally change (taiga-grove).
+    // Nuxt turns vue/multi-word-component-names off for its convention files with
+    // root-anchored globs, which must be broadened for a Nuxt app in a sub-package
+    // (packages/web here), or `pages/index.vue` gets flagged with a name it cannot change
     const results = await callAtDir(
       'test/fixtures/monorepo-vue',
       async () => await lint('packages/web/pages/index.vue'),
@@ -259,7 +250,7 @@ describe('jsdoc/require-jsdoc (opt-in via requireJsdocInUtils)', () => {
       'test/fixtures/jsdoc-project',
       async () => await lint('src/utils/exports.ts', jsdocOpts),
     )
-    // The `tagless` export starts around line 23; no jsdoc rule should complain about it.
+    // The `tagless` export starts around line 23, and no jsdoc rule should complain about it
     const onTagless = results.filter(
       (result) => result.line >= 23 && (result.ruleId?.startsWith('jsdoc/') ?? false),
     )
@@ -279,12 +270,6 @@ describe('jsdoc/require-jsdoc (opt-in via requireJsdocInUtils)', () => {
 })
 
 describe('requireJsdoc accepts an options object', () => {
-  /*
-   * The boolean form only ever reached a hard-coded utils/lib/helpers glob set, so a consumer
-   * whose reusable API lives elsewhere had to hand-roll the whole flat-config block. These
-   * lock in the object form: custom globs, the union form, severity, and the test exemption
-   * that must survive a caller-supplied glob.
-   */
   async function lintJsdocFixture(
     file: string,
     options: Parameters<typeof maninak>[0],
@@ -409,10 +394,8 @@ describe('requireJsdoc accepts an options object', () => {
 
 describe('filenameCase enforces a naming convention', () => {
   /*
-   * The preset shipped no filename convention, so a consumer wanting camelCase modules and
-   * PascalCase components had to hand-roll two blocks AND carve out every Vue/Nuxt path whose
-   * filename is load-bearing. Getting that carve-out wrong flags `pages/`, `app.vue` and
-   * `[id].vue`, and "fixing" those breaks the app's routes.
+   * A wrong Vue/Nuxt carve-out flags `pages/`, `app.vue` and `[id].vue`, and "fixing" those
+   * breaks the app's routes.
    */
   const ruleId = 'unicorn/filename-case'
 
@@ -503,7 +486,7 @@ describe('filenameCase enforces a naming convention', () => {
     'nuxt.config.ts',
     'pages/foo-bar.vue',
     'pages/[id].vue',
-    // Outside every carved-out directory, so this one is exempt purely by its brackets.
+    // Outside every carved-out directory, so this one is exempt purely by its brackets
     '[custom].vue',
     'server/api/some-handler.ts',
   ])('exempts the Nuxt convention path %s', async (file) => {
@@ -555,10 +538,8 @@ describe('filenameCase enforces a naming convention', () => {
 
 describe('markdown prose is soft-wrapped', () => {
   /*
-   * Prettier defaults `proseWrap` to `preserve`, which enforces nothing: a hand-wrapped
-   * paragraph keeps whatever line breaks the author typed and drifts further out of shape
-   * with every edit. The preset sets `never`, so one paragraph, list item or table row is
-   * one source line and the reader's client decides the display width.
+   * Prettier's default `proseWrap: 'preserve'` enforces nothing, so the preset sets `never`
+   * and one paragraph, list item or table row is one source line.
    */
   const fixturePath = 'test/fixtures/prose-wrap.md'
 
@@ -578,12 +559,9 @@ describe('markdown prose is soft-wrapped', () => {
 
 describe('ts/switch-exhaustiveness-check counts a default clause as no coverage', () => {
   /*
-   * A `switch` over a discriminated union must name every member, otherwise adding a variant
-   * compiles clean everywhere it is dispatched on and the new case silently takes whatever
-   * the `default:` does. typescript-eslint's `considerDefaultExhaustiveForUnions` decides
-   * whether a `default:` counts as covering the missing member; the version this preset pins
-   * defaults it to `false`, which is the behaviour worth having. This test exists so a bump
-   * that flips that default back is reported here rather than discovered as a shipped bug.
+   * A `default:` must not cover a missing union member, or a new variant silently takes
+   * whatever `default:` does. The pinned typescript-eslint defaults
+   * `considerDefaultExhaustiveForUnions` to `false`, so a bump that flips it fails here.
    */
   const fixturePath = 'test/fixtures/switch-exhaustiveness.ts'
 
@@ -599,12 +577,9 @@ describe('ts/switch-exhaustiveness-check counts a default clause as no coverage'
 
 describe('sortImports extends the import ordering without restating it', () => {
   /*
-   * ESLint REPLACES a rule's options rather than merging them, so a consumer wanting one
-   * extra import group had to copy the preset's whole `groups` array plus `internalPattern`,
-   * `order`, `type` and both newline keys. radicle-vscode-extension's webviews config does
-   * exactly that today, and that copy stops tracking this preset the moment any of those
-   * change. These lock in that a custom group can be spliced in while everything else stays
-   * owned by the preset.
+   * ESLint REPLACES a rule's options on override, so a hand-added group means copying the
+   * preset's whole ordering. These lock in that a custom group splices in while everything
+   * else stays owned by the preset.
    */
   const ruleId = 'perfectionist/sort-imports'
   const extensionInternal = {
@@ -669,7 +644,7 @@ describe('sortImports extends the import ordering without restating it', () => {
 
   it('finds a target nested inside one of the preset bundles', async () => {
     // `value-sibling` only exists inside the ['value-parent', 'value-sibling', 'value-index']
-    // bundle, so a placement naming it must look through nested entries, not just top-level.
+    // bundle, so a placement naming it must look through nested entries, not just top-level
     const rule = await resolveRule(tsFixturePath, ruleId, {
       sortImports: { customGroups: [{ ...extensionInternal, after: 'value-sibling' }] },
     })
@@ -782,12 +757,12 @@ describe('maninak/jsdoc-oneline', () => {
     const fixed = await lintAndFix(fixturePath)
     const occurrences = fixed.split('\n').filter((line) => line.trim() === expected)
 
-    // All six malformed cases must collapse to the identical single-line comment.
+    // All six malformed cases must collapse to the identical single-line comment
     expect(occurrences).toHaveLength(6)
-    // The tag-bearing and multi-paragraph blocks must remain multiline (still contain ` * `).
+    // The tag-bearing and multi-paragraph blocks must remain multiline (still contain ` * `)
     expect(fixed).toContain('* @param x the input value')
     expect(fixed).toContain('* Second paragraph of the description.')
-    // The too-long block must also stay multiline (fix would have overflowed the print width).
+    // The too-long block must also stay multiline (fix would have overflowed the print width)
     expect(fixed).toContain('* This description is deliberately long enough')
   })
 
@@ -884,17 +859,16 @@ describe('maninak/jsdoc-max-len', () => {
       .find((line) => line.includes('This description line is deliberately written'))
 
     // The original prose line is 123 columns. After wrapping, the line carrying its opening
-    // words must fit the limit (proving the wrap happened; word preservation is locked by the
-    // exact one-line and @param assertions above).
+    // words must fit the limit. Word preservation is locked by the exact one-line and @param
+    // assertions above.
     expect(proseLine !== undefined && proseLine.length <= 95).toBe(true)
   })
 
   it('auto-fix reflows the paragraph rather than stranding the overflow alone', async () => {
     /*
-     * Observed against taiga-grove on 2026-08-13: wrapping each over-long line by itself left
-     * 1009 comments with an orphan word or two under a full line, because the words below the
-     * break never moved up. The whole run must repack, so `eeeeeeeeee` rides up onto the line
-     * with room for it rather than staying on one of its own.
+     * Wrapping each over-long line by itself leaves an orphan word or two under a full line,
+     * because the words below the break never move up. The whole run must repack, so
+     * `eeeeeeeeee` rides up onto the line with room for it.
      */
     const fixed = await lintAndFix(fixturePath)
 
@@ -936,7 +910,7 @@ describe('maninak/jsdoc-max-len', () => {
     expect(fixed).toContain(
       'https://example.com/some/really/long/path/segment/that/has/no/spaces/and/cannot/be/wrapped/at/all',
     )
-    // The trailing block comment is not converted to multiline (code precedes it on the line).
+    // The trailing block comment is not converted to multiline (code precedes it on the line)
     expect(fixed).toContain('export const _trailing = 1 /**')
   })
 
@@ -992,7 +966,7 @@ describe('padding-line-between-statements', async () => {
     expect(results.some((result) => isLineInCase(result.line, 'always-mlb-ok'))).toBe(false)
   })
 
-  // ── any(*, if) — relaxes always(*, MLB) for co-located early returns ──────
+  // ── any(*, if), relaxing always(*, MLB) for co-located early returns ──────
 
   it('does NOT require a blank line before an if block (co-located guard)', () => {
     expect(results.some((result) => isLineInCase(result.line, 'relax-if'))).toBe(false)
@@ -1020,7 +994,7 @@ describe('padding-line-between-statements', async () => {
     expect(results.some((result) => isLineInCase(result.line, 'relax-let-mlb'))).toBe(false)
   })
 
-  // ── any(*, function) — relaxed for co-located declarations ────────────────
+  // ── any(*, function), relaxed for co-located declarations ─────────────────
 
   it('does NOT require a blank line between a const and its associated function', () => {
     expect(results.some((result) => isLineInCase(result.line, 'relax-const-fn'))).toBe(false)
@@ -1151,7 +1125,7 @@ describe('maninak/compact-return', () => {
   it('fixes a compact blank with a standalone comment in the gap, keeping the comment', async () => {
     const fixed = await lintAndFix(fixturePath)
 
-    // The blank line is removed but the standalone comment survives on its own line.
+    // The blank line is removed but the standalone comment survives on its own line
     expect(fixed).toMatch(
       /const _doubled = _x \* 2\n {2}\/\/ keep this explanation\n {2}return _doubled/,
     )
@@ -1160,8 +1134,8 @@ describe('maninak/compact-return', () => {
   it('removes the blank while keeping a trailing comment (the try-block guard pattern)', async () => {
     const fixed = await lintAndFix(fixturePath)
 
-    // This is the reported case: `void _x // comment` then a blank then `return`. The blank
-    // must go and the trailing comment must stay on the previous statement's line.
+    // The fixture has `void _x // comment`, then a blank, then `return`. The blank must go
+    // and the trailing comment must stay on the previous statement's line.
     expect(fixed).toMatch(/void _x \/\/ getter will throw if disposed\n {4}return false/)
   })
 
@@ -1176,8 +1150,7 @@ describe('maninak/compact-return', () => {
   it('adds the required blank ABOVE a standalone comment, keeping it with the return', async () => {
     const fixed = await lintAndFix(fixturePath)
 
-    // A comment on its own line documents the return below it, so anchoring the blank on the
-    // comment orphaned it upwards and made it read as a note on the previous statement.
+    // A comment on its own line documents the return below it, so the blank goes above it
     expect(fixed).toMatch(
       /const _quintupled = _x \* 5\n\n {2}\/\/ explains the return\n {2}return/,
     )
@@ -1256,19 +1229,16 @@ describe('prettier-vue rules fire on .vue files', () => {
 
 describe('tailwind rules find the project entry point for themselves', () => {
   /*
-   * The plugin learns the project's theme from its CSS entry point. Given none it silently
-   * falls back to Tailwind's stock theme, so it enforces a class order the project never
-   * configured. The preset therefore finds the theme rather than guessing at one, and says so
-   * when it cannot. The fixture carries Tailwind the way taiga-grove does, through `@nuxt/ui`
+   * Given no entry point the plugin silently falls back to Tailwind's stock theme, enforcing a
+   * class order the project never configured. The fixture carries Tailwind through `@nuxt/ui`
    * with no `tailwindcss` of its own, so the carrier detection is exercised too.
    */
   const fixtureDir = 'test/fixtures/tailwind-project'
   const orderRule = 'better-tailwindcss/enforce-consistent-class-order'
 
   /*
-   * pnpm's layout, built by hand: the carrier symlinked into the consumer's node_modules from
-   * a store directory, with the only copy of Tailwind next to it in that store. This is the
-   * shape taiga-grove has, and the consumer's own root resolves nothing at all in it.
+   * A hand-built pnpm layout, with the carrier symlinked into the consumer's node_modules from
+   * a store directory holding the only copy of Tailwind, so the consumer's root resolves none.
    */
   function createCarrierLayout(root: string): { carrier: string; tailwind: string } {
     const store = path.join(root, 'node_modules/.pnpm/@nuxt+ui@4.9.0/node_modules')
@@ -1394,8 +1364,7 @@ describe('tailwind rules find the project entry point for themselves', () => {
 
   /*
    * Two apps in one repo, each with its own theme. Picking either would lint the other against
-   * a class order it never configured, and the point of detecting at all is to be right, so
-   * ambiguity has to stay the consumer's call.
+   * a class order it never configured, so ambiguity stays the consumer's call.
    */
   it('stays off and names the candidates when several files could be the theme', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1474,11 +1443,9 @@ describe('tailwind rules find the project entry point for themselves', () => {
   })
 
   /*
-   * A v4 entry point pulls Tailwind in with `@import "tailwindcss"`, and Tailwind resolves
-   * that relative to the file itself. A carried-in copy satisfies the plugin's own version
-   * check but not this, and the plugin does not degrade: it throws from inside
-   * `enhanced-resolve`, part way through the lint. Detection walks straight into it, so it
-   * has to be caught up front.
+   * Tailwind resolves a v4 entry point's `@import "tailwindcss"` relative to the file itself,
+   * which a carried-in copy does not satisfy, and the plugin then throws from inside
+   * `enhanced-resolve` part way through the lint. Detection has to catch it up front.
    */
   it('warns instead of dying when the entry point cannot resolve tailwindcss', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'maninak-unresolvable-'))
@@ -1503,9 +1470,8 @@ describe('tailwind rules find the project entry point for themselves', () => {
   })
 
   /*
-   * A dependency declared by a sub-package is installed into THAT package's node_modules. A
-   * monorepo linted from its root therefore resolves nothing from the cwd, which used to be a
-   * hard error telling the consumer to add a dependency they had already added.
+   * A dependency declared by a sub-package is installed into THAT package's node_modules, so
+   * a monorepo linted from its root resolves nothing from the cwd.
    */
   it('finds a tailwindcss installed only in a workspace sub-package', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'maninak-workspace-'))
@@ -1529,7 +1495,7 @@ describe('tailwind rules find the project entry point for themselves', () => {
         async () => await Promise.resolve(resolveTailwindInstall()),
       )
 
-      // Nothing resolves from the root itself: only from the sub-package that declared it.
+      // Nothing resolves from the root itself, only from the sub-package that declared it
       expect(findTailwindInstall(root)).toBeUndefined()
       expect(install?.resolveFrom).toBe(web)
       expect(install?.dir).toBe(path.join(web, 'node_modules/tailwindcss'))
@@ -1549,7 +1515,7 @@ describe('tailwind rules find the project entry point for themselves', () => {
         async () => await Promise.resolve(resolveTailwindInstall()),
       )
 
-      // The consumer's own root resolves nothing: only the carrier's real directory does.
+      // The consumer's own root resolves nothing, only the carrier's real directory does
       expect(findTailwindInstall(root)).toBeUndefined()
       expect(install?.dir).toBe(tailwind)
       expect(install?.resolveFrom).toBe(realpathSync(carrier))
@@ -1561,10 +1527,7 @@ describe('tailwind rules find the project entry point for themselves', () => {
 })
 
 describe('css files are linted, which nothing in this preset did before', () => {
-  /*
-   * CSS was previously matched by no config at all: not linted, not formatted. These rules
-   * catch real defects rather than style opinions, so they are on wherever a project has CSS.
-   */
+  // These rules catch real defects, so they are on wherever a project has CSS
   const cssFixture = 'test/fixtures/css-project'
 
   it('reports the defects no other tool in this preset can see', async () => {
@@ -1583,10 +1546,9 @@ describe('css files are linted, which nothing in this preset did before', () => 
   })
 
   /*
-   * A flat-config block with no `files` key claims every file that gets linted, and antfu
-   * ships about ten of them. On a CSS file those JS rules do not merely fail to match: core
-   * rules reach for `sourceCode.getAllComments`, which the CSS language has no such thing
-   * as, and throw while loading. `no-irregular-whitespace` alone took down the whole lint.
+   * A flat-config block with no `files` key claims every linted file, and core JS rules throw
+   * while loading on CSS, whose `SourceCode` has no `getAllComments`.
+   * `no-irregular-whitespace` alone takes down the whole lint.
    */
   it('keeps the javascript rules off css, which used to crash the lint', async () => {
     const [core, prettier] = await callAtDir(cssFixture, async () => [
@@ -1600,9 +1562,8 @@ describe('css files are linted, which nothing in this preset did before', () => 
 
   /*
    * These rules are on by default, so an unfamiliar stylesheet must not cost the consumer
-   * their lint. A CSS file run through PostCSS plugins is ordinary in a real project and its
-   * syntax is unknown here: in strict mode `@custom-media` alone is a fatal parse error that
-   * reports nothing else in the file.
+   * their lint. A CSS file run through PostCSS plugins is ordinary in a real project, and in
+   * strict mode its `@custom-media` alone is a fatal parse error that reports nothing else.
    */
   it('keeps linting a stylesheet whose syntax it does not fully know', async () => {
     const results = await callAtDir(
@@ -1662,18 +1623,16 @@ describe('css files are linted, which nothing in this preset did before', () => 
 
 describe('css linting understands tailwind, whose at-rules are not css', () => {
   /*
-   * The stock parser does not skip Tailwind's at-rules, it rejects them: a v4 entry point dies
-   * on `@custom-variant dark (&:where(.dark, .dark *))` at parse time and reports nothing else
-   * in the file. The dialect is picked from what the stylesheet contains, not from whether
-   * `tailwindcss` resolves, since a repo can have the syntax without a loadable package.
+   * The stock parser rejects Tailwind's at-rules, so a v4 entry point dies on
+   * `@custom-variant dark (&:where(.dark, .dark *))` at parse time and reports nothing else.
+   * The dialect is read from the stylesheet, since a repo can have the syntax without a
+   * loadable package.
    */
   const fixture = 'test/fixtures/css-tailwind'
 
   /*
    * A project outside any node_modules tree, declaring nothing and resolving nothing, whose
-   * stylesheet is nonetheless unmistakably Tailwind v4. Everything except the file's own
-   * contents says "no Tailwind here", and handing that file the stock grammar is a parse
-   * failure rather than a missed rule.
+   * stylesheet is nonetheless unmistakably Tailwind v4.
    */
   it('reads the dialect off the stylesheets, not off what is installed', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'maninak-dialect-'))
@@ -1740,10 +1699,8 @@ describe('css linting understands tailwind, whose at-rules are not css', () => {
 
 describe('vueTypeAware is inapplicable rather than fatal without Vue', () => {
   /*
-   * A repo with no Vue has no `antfu/vue/rules` block to point at a project, and the code
-   * that points it used to throw when the block was missing. That turned an option that is
-   * merely inapplicable into a hard failure of the consumer's whole lint, while the sibling
-   * tsconfig check deliberately treats "no SFCs here" as benign. The two paths now agree.
+   * A repo with no Vue has no `antfu/vue/rules` block to point at a project, which makes the
+   * option inapplicable, never a reason to fail the consumer's whole lint.
    */
   it('builds a usable config and says why the option did nothing', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -1789,13 +1746,12 @@ describe('vueTypeAware is inapplicable rather than fatal without Vue', () => {
 describe('vueTypeAware extends type-aware linting into SFCs', () => {
   /*
    * Without the option, antfu leaves `.vue` out of `filesTypeAware` AND gives the Vue block's
-   * inner TS parser no project, so every type-aware rule silently skips SFCs. That is
-   * invisible to the consumer: nothing errors, the rules simply never run, in the files
-   * where a Vue or Nuxt app keeps most of its code.
+   * inner TS parser no project, so every type-aware rule silently skips SFCs, where a Vue or
+   * Nuxt app keeps most of its code.
    */
   const options = { vueTypeAware: true, typescript: { tsconfigPath: './tsconfig.json' } }
 
-  /** `vueTypeAware` left `undefined` means "never mentioned", which is now its own case. */
+  /** Lints `file` in the type-aware fixture, passing `vueTypeAware` only when defined. */
   async function lintTypeAwareFixture(
     file: string,
     vueTypeAware?: boolean,
@@ -1819,8 +1775,8 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
   })
 
   it('reaches into SFCs by default, without the option being mentioned at all', async () => {
-    // The default flip: a repo already linting type-aware gets its SFCs covered too, with
-    // nothing added to its config.
+    // By default a repo already linting type-aware gets its SFCs covered too, with nothing
+    // added to its config
     const results = await lintTypeAwareFixture('Unsafe.vue')
 
     expect(results).toContainEqual(
@@ -1829,8 +1785,8 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
   })
 
   it('reports nothing type-aware in that same SFC when the option is off', async () => {
-    // The paired assertion that makes the case above meaningful, and the escape hatch for
-    // anyone who wants the lint time back.
+    // This pairs with the case above, and covers the escape hatch for anyone who wants the
+    // lint time back
     const results = await lintTypeAwareFixture('Unsafe.vue', false)
     const typeAware = results.filter((finding) => finding.ruleId?.startsWith('ts/no-unsafe-'))
 
@@ -1838,8 +1794,8 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
   })
 
   it('reports nothing type-aware on a well-typed SFC', async () => {
-    // The false-positive guard. Turning the option on must not start flagging ordinary,
-    // correctly-typed component code, or no consumer could ever adopt it.
+    // This guards against false positives. Turning the option on must not start flagging
+    // ordinary, correctly-typed component code, or no consumer could ever adopt it.
     const results = await lintTypeAwareFixture('Clean.vue', true)
     const typeAware = results.filter((finding) => finding.ruleId?.startsWith('ts/no-unsafe-'))
 
@@ -1847,10 +1803,9 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
   })
 
   it('covers the script block but not template expressions', async () => {
-    // A known and deliberate limit: vue-eslint-parser hands typescript-eslint the script
+    // A known and deliberate limit. vue-eslint-parser hands typescript-eslint the script
     // program, so an unsafe value is caught where it is created and not where the template
-    // dereferences it. Locked in so a future parser change that starts type-checking
-    // templates shows up here rather than as a surprise wave of findings in consumers.
+    // dereferences it, and a parser change that starts type-checking templates fails here.
     const results = await lintTypeAwareFixture('UnsafeTemplate.vue', true)
     const lines = results
       .filter((finding) => finding.ruleId?.startsWith('ts/no-unsafe-'))
@@ -1861,7 +1816,7 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
 
   it('fails with one actionable error when asked for and the tsconfig misses SFCs', async () => {
     // Otherwise every SFC reports "was not found by the project service" as a parse error,
-    // which in a real app is hundreds of failures that never name the cause.
+    // which in a real app is hundreds of failures that never name the cause
     const build = callAtDir(
       'test/fixtures/vue-type-aware-untracked',
       async () => await maninak(options),
@@ -1911,8 +1866,7 @@ describe('vueTypeAware extends type-aware linting into SFCs', () => {
 describe('vueTypeAware judges every resolved tsconfig, not just the first', () => {
   /*
    * A consumer splitting source and SFCs across two tsconfigs hands BOTH to the parser via
-   * the legacy project mode, so SFC coverage in either one is enough. Checking only the first
-   * hard-failed that setup when the option was named explicitly, and warned falsely otherwise.
+   * the legacy project mode, so SFC coverage in either one is enough.
    */
   it('stays silent when a later tsconfig is the one covering .vue', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1949,9 +1903,8 @@ describe('vueTypeAware judges every resolved tsconfig, not just the first', () =
 
 describe('a Vue minor past 9 still counts as newer, not older', () => {
   /*
-   * The detected version used to be one `major.minor` float, so `3.10` parsed to `3.1` and
-   * compared as OLDER than 3.5. Every 3.5-gated rule would have vanished silently the day Vue
-   * shipped 3.10, which is a whole minor nobody would think to test.
+   * A `major.minor` float reads `3.10` as `3.1`, OLDER than 3.5, which would silently drop
+   * every 3.5-gated rule the day Vue ships 3.10.
    */
   it('vue/prefer-use-template-ref stays on for a consumer declaring vue ^3.10.0', async () => {
     const results = await callAtDir(
@@ -1967,10 +1920,8 @@ describe('a Vue minor past 9 still counts as newer, not older', () => {
 
 describe('brace style survives the prettier block that would silently disable it', () => {
   /*
-   * `curly: 'all'` was set in an early block and then zeroed by eslint-config-prettier, which
-   * the preset spreads into a LATER block applying to every file. The preset had shipped with
-   * no brace enforcement at all, under a comment claiming the net behaviour was unchanged, so
-   * these assert the rule reaches a real lint rather than merely appearing in the config.
+   * eslint-config-prettier zeroes `curly`, and the preset spreads that set into a LATER block
+   * applying to every file, so these assert the rule reaches a real lint.
    */
   // `antfu/if-newline` would split the same `if` onto two lines and prettier join it back
   it('--fix braces a single-statement if in TypeScript without looping', async () => {
@@ -1991,9 +1942,8 @@ describe('brace style survives the prettier block that would silently disable it
 
 describe('unicorn rules reach .vue files', () => {
   /*
-   * antfu v9.3 scoped its unicorn block to a JS/TS glob, which silently stopped every rule
-   * reaching SFCs, where a Vue or Nuxt consumer keeps most of its code. The preset mirrors
-   * that block onto `.vue`, so this asserts the rules actually run there.
+   * antfu scopes its unicorn block to a JS/TS glob, so the preset mirrors that block onto
+   * `.vue`, and this asserts the rules actually run there.
    */
   it('unicorn/error-message fires on a message-less Error thrown inside an SFC', async () => {
     const results = await callAtDir(
@@ -2007,10 +1957,8 @@ describe('unicorn rules reach .vue files', () => {
   })
 
   it('keeps prettier-vue winning over the mirrored block for formatting rules', async () => {
-    // The mirror is inserted directly after antfu's unicorn block so every later block still
-    // overrides it. antfu sets `unicorn/number-literal-case` to error and
-    // `maninak/prettier-vue` turns it off for SFCs; appending the mirror at the end instead
-    // would resurrect it and put it back in conflict with prettier.
+    // antfu sets `unicorn/number-literal-case` to error and `maninak/prettier-vue` turns it
+    // off for SFCs, so a mirror appended at the end would resurrect it against prettier
     const severity = await callAtDir(
       'test/fixtures/vue-project',
       async () => await resolveRule('Component.vue', 'unicorn/number-literal-case'),
@@ -2088,9 +2036,9 @@ describe('a framework file is left alone where that framework is off', () => {
 
 describe('TOML files lint without prettier parse failures', () => {
   /*
-   * Before excluding TOML from the prettier block, prettier had no parser for it and fell
-   * back to a JS parse: section headers parsed as array literals and hyphenated bare keys
-   * (`default-features = false`) errored as invalid assignments, so every Cargo.toml failed.
+   * Prettier has no TOML parser and falls back to a JS parse, where section headers parse as
+   * array literals and hyphenated bare keys (`default-features = false`) error as invalid
+   * assignments, so the prettier block must exclude TOML.
    */
   it('a Cargo-style manifest with hyphenated keys produces no parsing errors', async () => {
     const results = await lint('test/fixtures/manifest.toml')
@@ -2104,8 +2052,7 @@ describe('TOML files lint without prettier parse failures', () => {
 
   /*
    * `spaced-comment` reads a TOML `#` comment as an unbalanced JS block comment and demands a
-   * space before its terminator. taiga-grove's only recourse was ignoring `rust/**\/*.toml`
-   * outright, which also lost it any real TOML linting.
+   * space before its terminator.
    */
   it('does not report JS comment rules on a TOML `#` comment', async () => {
     const results = await lint('test/fixtures/manifest.toml')

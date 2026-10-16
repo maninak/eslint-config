@@ -15,15 +15,9 @@ const prettierConfig: PrettierConfig = {
   arrowParens: 'always',
   htmlWhitespaceSensitivity: 'css',
   /*
-   * Markdown prose is soft-wrapped: one source line per paragraph, list item or blockquote,
-   * however long. The reader's client wraps to the reader's width, and hard wrapping turns a
-   * three-word edit into a reflow of every line after it. Prettier's own default is
-   * `preserve`, which enforces nothing and lets a hand-wrapped paragraph drift out of shape
-   * with every edit.
-   *
-   * Tables are governed differently: a row is already one line, so what changes is padding.
-   * One wider than `printWidth` loses its column alignment, since it cannot be aligned inside
-   * the line budget anyway; a narrower one keeps it.
+   * Markdown prose is soft-wrapped, one source line per paragraph, list item or blockquote,
+   * because hard wrapping turns a three-word edit into a reflow of every line after it. A
+   * table row wider than `printWidth` loses its column alignment, and a narrower one keeps it.
    */
   proseWrap: 'never',
 }

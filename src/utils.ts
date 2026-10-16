@@ -23,7 +23,7 @@ function readPackageJsonAt(dir: string): PackageJsonDeps | undefined {
  * The workspace package globs a monorepo declares, read from `pnpm-workspace.yaml`
  * (`packages`) or, failing that, the root `package.json` `workspaces` field (array or
  * `{ packages }`). A `pnpm-workspace.yaml` that carries only other settings (e.g.
- * `allowBuilds`) yields no globs, so a single-package consumer is treated exactly as before.
+ * `allowBuilds`) yields no globs, which leaves a single-package consumer root-only.
  */
 function getWorkspaceGlobs(root: string, rootPkg: PackageJsonDeps | undefined): string[] {
   const pnpmWorkspacePath = path.join(root, 'pnpm-workspace.yaml')
@@ -35,7 +35,7 @@ function getWorkspaceGlobs(root: string, rootPkg: PackageJsonDeps | undefined): 
         return parsed.packages.filter((glob): glob is string => typeof glob === 'string')
       }
     } catch {
-      // Malformed yaml: fall through to the package.json `workspaces` field.
+      // Malformed yaml falls through to the package.json `workspaces` field
     }
   }
 
@@ -59,16 +59,13 @@ interface WorkspacePackage {
 const workspaceDepsCache = new Map<string, WorkspacePackage[]>()
 
 /**
- * Every `package.json` in the consumer's workspace: the root one plus each sub-package
- * reachable through the workspace globs, each with its directory. Cached per cwd (detection
- * runs once per `maninak()` call, and several framework checks share the same scan).
+ * Every `package.json` in the consumer's workspace, the root one plus each sub-package
+ * reachable through the workspace globs, each with its directory. Cached per cwd, since
+ * several framework checks share the scan.
  *
- * We read DECLARED deps only and never walk `node_modules`. Under pnpm's strict layout
- * maninak's own transitive deps leak into resolution (e.g. `react` riding in via
- * eslint-plugin-vue, or `tailwindcss` as a peer-auto-install of the Tailwind plugin); a
- * resolvability check would turn those into false positives. The consumer's declared deps,
- * anywhere in the workspace, are the authoritative answer for "does the user intend to lint
- * this kind of file".
+ * Framework detection reads DECLARED deps only and never walks `node_modules`, because under
+ * pnpm maninak's own transitive deps (`react` via eslint-plugin-vue, `tailwindcss` as an
+ * auto-installed peer) resolve too, and a resolvability check would report them as the user's.
  */
 function getWorkspacePackages(): WorkspacePackage[] {
   const root = process.cwd()
@@ -82,7 +79,7 @@ function getWorkspacePackages(): WorkspacePackage[] {
 
   const globs = getWorkspaceGlobs(root, rootPkg)
   if (globs.length > 0) {
-    // Positive globs select package dirs; a `!`-prefixed glob (pnpm negation) is an ignore.
+    // Positive globs select package dirs, and a `!`-prefixed glob (pnpm negation) is an ignore
     const positive = globs
       .filter((glob) => !glob.startsWith('!'))
       .map((glob) => `${glob}/package.json`)
@@ -105,7 +102,7 @@ function getWorkspacePackages(): WorkspacePackage[] {
         }
       }
     } catch {
-      // Glob failure degrades gracefully to root-only detection.
+      // Glob failure degrades to root-only detection
     }
   }
 
@@ -123,8 +120,7 @@ function getWorkspacePackageJsons(): PackageJsonDeps[] {
  *
  * A dependency declared by a sub-package is installed into THAT package's `node_modules`, not
  * the workspace root's, so anything resolving a consumer's dependency has to search from each
- * of these rather than from the cwd alone. taiga-grove keeps `@nuxt/ui` in `apps/web`, where a
- * root-only search finds nothing at all.
+ * of these, since a search from the cwd alone misses it.
  */
 export function getWorkspacePackageDirs(): string[] {
   return getWorkspacePackages().map(({ dir }) => dir)
@@ -139,16 +135,20 @@ function isDeclaredIn(pkg: PackageJsonDeps, name: string): boolean {
 }
 
 /**
- * True when `name` is declared as a regular, dev, or peer dependency anywhere in the
- * consumer's workspace: the root `package.json` or any sub-package reachable through the
- * workspace globs. This lets a plain `maninak()` enable Vue/Nuxt/Svelte/React config when the
- * framework lives in a sub-package (e.g. `apps/web`) rather than the workspace root.
+ * Whether `name` is declared as a regular, dev, or peer dependency anywhere in the consumer's
+ * workspace, in the root `package.json` or any sub-package reachable through the workspace
+ * globs.
  */
 export function isInConsumerDeps(name: string): boolean {
   return getWorkspacePackageJsons().some((pkg) => isDeclaredIn(pkg, name))
 }
 
-/** A consumer's Vue release, as the two components the version-gated rule sections need. */
+/**
+ * A consumer's Vue release, as the two components the version-gated rule sections need.
+ *
+ * It holds two numbers, because a `major.minor` float reads `3.10` as `3.1`, OLDER than 3.5,
+ * and would silently drop every 3.5-gated rule the day Vue ships 3.10.
+ */
 export interface VueVersion {
   major: number
   minor: number
@@ -160,13 +160,9 @@ const DEFAULT_VUE_VERSION: VueVersion = { major: 3, minor: 5 }
  * The Vue release inferred from the `vue` (or `nuxt`) range declared anywhere in the
  * consumer's workspace, or {@link DEFAULT_VUE_VERSION} when nothing is declared.
  *
- * Deliberately lossy: only major and minor are kept, because that is all the version-gated
- * rule sections distinguish. Patch versions, pre-release tags and range prefixes (`^`, `~`,
- * `>=`, `workspace:`, `npm:`) are stripped before parsing.
- *
- * Kept as two numbers rather than one `major.minor` float, because a float compares minors as
- * fractions: `3.10` parses to `3.1`, which reads as OLDER than 3.5 and would silently drop
- * every 3.5-gated rule the day Vue ships 3.10.
+ * Only major and minor are kept, because that is all the version-gated rule sections
+ * distinguish. Patch versions, pre-release tags and range prefixes (`^`, `~`, `>=`,
+ * `workspace:`, `npm:`) are stripped before parsing.
  *
  * Auto-detection is just a default. Consumers who want different gating can override any rule
  * in their own `eslint.config.mjs` by appending a config block that re-sets it.
@@ -197,7 +193,7 @@ export function isVueAtLeast(version: VueVersion, major: number, minor: number):
   return version.major > major || (version.major === major && version.minor >= minor)
 }
 
-/** True when the consumer's cwd has a `tsconfig.json` at its root. */
+/** Whether the consumer's cwd has a `tsconfig.json` at its root. */
 export function hasConsumerTsconfig(): boolean {
   return existsSync(path.join(process.cwd(), 'tsconfig.json'))
 }
@@ -228,7 +224,7 @@ const projectCssCache = new Map<string, string[]>()
 /**
  * Every CSS file the project owns, as absolute paths, dependencies and build output excluded.
  *
- * Cached per cwd because two features ask: the Tailwind theme scan reads these looking for the
+ * Cached per cwd because two features ask. The Tailwind theme scan reads these looking for the
  * entry point, and the CSS rules ask only whether there are any. One walk of the tree answers
  * both, which matters on a monorepo where it costs ~45ms.
  */
@@ -243,7 +239,7 @@ export function findProjectCssFiles(root: string): string[] {
     files = globSync(['**/*.css'], { cwd: root, ignore: THEME_SCAN_IGNORE, absolute: true })
     files.sort()
   } catch {
-    // A glob failure degrades to "found nothing", which every caller already explains.
+    // A glob failure degrades to "found nothing", which every caller already explains
     files = []
   }
   projectCssCache.set(root, files)
@@ -254,7 +250,7 @@ export function findProjectCssFiles(root: string): string[] {
 /**
  * A package's directory, found by walking `node_modules` up from `startDir` the way Node
  * itself resolves. Deliberately not `require.resolve`, which needs an entry point the package
- * may not expose; a `package.json` is enough to know it is installed and to read its version.
+ * may not expose. A `package.json` is enough to know it is installed and to read its version.
  */
 export function findInstalledPackage(name: string, startDir: string): string | undefined {
   let dir = path.resolve(startDir)
@@ -275,8 +271,8 @@ export function findInstalledPackage(name: string, startDir: string): string | u
 /**
  * Unwraps a CJS/ESM interop `{ default }` wrapper, which plugin packages vary on.
  *
- * Generic rather than `any`-returning so the unwrapped plugin keeps its type at every call
- * site: an `any` here would silently disable every `ts/no-unsafe-*` check downstream of it.
+ * It is generic, because an `any` return would silently disable every `ts/no-unsafe-*` check
+ * downstream of each call site.
  */
 export function interopDefault<T>(module: T): T extends { default: infer D } ? D : T {
   const wrapper = module as { default?: unknown } | null | undefined
@@ -284,7 +280,7 @@ export function interopDefault<T>(module: T): T extends { default: infer D } ? D
 }
 
 /**
- * The globs of the script files the preset lints: `.vue` and `.svelte` only where that
+ * The globs of the script files the preset lints, with `.vue` and `.svelte` only where that
  * framework's support is on.
  *
  * A block matching `.vue` or `.svelte` without the framework's parser registered makes ESLint

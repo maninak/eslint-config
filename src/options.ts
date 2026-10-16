@@ -13,7 +13,7 @@ import type { TypescriptOption } from './features/type-aware.js'
 export interface ManinakExtraOptions {
   /**
    * Require a JSDoc block on `export`ed functions, classes and methods. A free-text
-   * description alone satisfies it; `@param` and `@returns` stay optional.
+   * description alone satisfies it, and `@param` and `@returns` stay optional.
    *
    * `true` enforces it under the conventional utility folders (`utils/`, `lib/`, `helpers/`
    * and friends). Test files are always exempt. See {@link RequireJsdocOptions} to name your
@@ -28,12 +28,12 @@ export interface ManinakExtraOptions {
   requireJsdocInUtils?: boolean
 
   /**
-   * Enforce a filename casing convention: camelCase for `.ts`/`.js`, PascalCase for `.vue`.
+   * Enforce a filename casing convention, camelCase for `.ts`/`.js` and PascalCase for `.vue`.
    * Vue and Nuxt routing paths are exempt automatically. See {@link FilenameCaseOptions}.
    *
    * Reports without fixing, since renaming a file would break every import of it. Default
-   * `false`: turning it on in an existing repo reports every disagreeing file at once, and
-   * each fix is a manual `git mv`.
+   * `false`, because turning it on in an existing repo reports every disagreeing file at once,
+   * and each fix is a manual `git mv`.
    */
   filenameCase?: boolean | FilenameCaseOptions
 
@@ -54,12 +54,12 @@ export interface ManinakExtraOptions {
   tailwind?: false | TailwindOptions
 
   /**
-   * Lints your `.css` files, which nothing else in this preset looks at: a misspelled
-   * property, a value no property accepts, a duplicate `@import`, a malformed
-   * `grid-template-areas`. Taught the Tailwind dialect where the project uses it.
+   * Lints your `.css` files for a misspelled property, a value no property accepts, a
+   * duplicate `@import` or a malformed `grid-template-areas`. Taught the Tailwind dialect
+   * where the project uses it.
    *
    * On by default wherever the project has any CSS, `false` to switch it off. Coverage is
-   * standalone `.css`; SFC `<style>` blocks stay with `eslint-plugin-vue-scoped-css`.
+   * standalone `.css`. SFC `<style>` blocks stay with `eslint-plugin-vue-scoped-css`.
    *
    * @example
    * ```ts
@@ -71,7 +71,7 @@ export interface ManinakExtraOptions {
   /**
    * Extend the preset's import ordering with your own groups, without restating the ordering.
    *
-   * ESLint replaces a rule's options rather than merging them, so adding one group by hand
+   * ESLint replaces a rule's options when a later block sets them, so adding one group by hand
    * means copying the preset's entire ordering, and that copy stops tracking this preset the
    * moment any of it changes. Each entry here says only what it is and where it goes. See
    * {@link SortImportsOptions}.
@@ -95,20 +95,20 @@ export interface ManinakExtraOptions {
    * Extends type-aware linting into `.vue` SFCs, so `ts/no-unsafe-*` and the other rules
    * needing type information stop skipping the files holding most of a Vue app's code.
    *
-   * Default `true`, but only where three detected preconditions hold: Vue support is on, a
-   * `tsconfig.json` resolved, and that tsconfig's `include` covers `.vue`. When one fails the
-   * preset warns once and leaves SFCs as they were. Setting `true` by hand asks explicitly,
-   * and then an unmet precondition is a hard error instead.
+   * Default `true`, but only where Vue support is on, a tsconfig resolved, and that tsconfig's
+   * `include` covers `.vue`. A tsconfig missing SFCs only warns by default and is a hard error
+   * when `true` is set by hand. Without Vue it only warns when set by hand, and without a
+   * tsconfig it does nothing.
    *
-   * `false` switches it off, which is the lever to reach for on lint time: type-checking SFC
-   * script blocks is the expensive part of a Vue lint.
+   * `false` switches it off and cuts lint time, since type-checking SFC script blocks is the
+   * expensive part of a Vue lint.
    */
   vueTypeAware?: boolean
 
   /**
    * Prettier options merged over the preset's, for every file the preset formats. The JSDoc
    * width rules follow `printWidth`. Both prettier plugins let these win over any Prettier
-   * config file, so pass the same object your `prettier.config.mjs` exports to keep the
+   * config file, so pass the same object your `prettier.config.mjs` exports to keep
    * Prettier and ESLint agreeing. `plugins` and `parser` are ignored here, since
    * the config file supplies them. `overrides` cannot narrow an option set here or by the
    * preset, and a warning names any that try.
@@ -125,10 +125,8 @@ export interface ManinakExtraOptions {
 
 /**
  * Maninak's public options type. Extends antfu's `OptionsConfig` with `ManinakExtraOptions`
- * and widens `typescript.tsconfigPath` to accept a string array. antfu only accepts a single
- * string (it feeds it into `projectService.defaultProject`), but the maninak factory detects
- * an array and switches the resulting parser blocks to legacy `parserOptions.project` mode,
- * which natively accepts multiple paths.
+ * and widens `typescript.tsconfigPath` to accept a string array, which switches the parser
+ * blocks to legacy `parserOptions.project` mode.
  */
 export type ManinakOptions = Omit<OptionsConfig, 'typescript'> &
   ManinakExtraOptions & {

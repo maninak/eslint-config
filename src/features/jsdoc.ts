@@ -1,4 +1,4 @@
-/* The `requireJsdoc` option: which files, and which node kinds, must carry a JSDoc block. */
+/* The `requireJsdoc` option, which picks the files and node kinds that need a JSDoc block. */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 
@@ -65,8 +65,8 @@ const DEFAULT_JSDOC_REQUIRE: Record<JsdocNodeKind, boolean> = {
 }
 
 /*
- * Test files stay exempt whatever `files` the caller passes: a spec's own helpers are read
- * alongside the assertions that use them, so a required block there is pure friction.
+ * Test files stay exempt whatever `files` the caller passes, because a spec's own helpers are
+ * read alongside the assertions that use them, so a required block there is pure friction.
  */
 const JSDOC_TEST_EXEMPTIONS = [
   `**/*.{test,spec,unit}.${JSDOC_EXTENSIONS}`,
@@ -79,7 +79,7 @@ const JSDOC_TEST_EXEMPTIONS = [
 
 /**
  * Builds the block that requires JSDoc on exported declarations, followed by the block that
- * exempts test files. Order matters: the exemption must come second to win.
+ * exempts test files. The exemption must come second to win.
  *
  * @param options Which globs to enforce on and how strictly. See {@link RequireJsdocOptions}.
  */

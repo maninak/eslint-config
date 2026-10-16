@@ -5,18 +5,12 @@ import semver from 'semver'
 import { globSync } from 'tinyglobby'
 import { describe, expect, it } from 'vitest'
 
-/*
- * Guards on what ships: the manifest and the compiled `dist/`, which the behavioural tests
- * importing from `src/` never see.
- */
+/* Guards on the manifest and the compiled `dist/`, which tests importing `src/` never see. */
 
 /*
- * Peer-declaration guards.
- *
- * These lock our `peerDependencies` to what the plugins we bundle actually demand of the
- * consumer, so a plugin bump that widens or raises its own requirement cannot leave ours
- * quietly wrong. A plugin antfu pulls in binds the consumer as surely as one we list, so the
- * floors are read from the whole production dependency tree.
+ * These keep `peerDependencies` within what the bundled plugins demand of the consumer, read
+ * from the whole production dependency tree, since a plugin antfu pulls in binds the consumer
+ * as surely as a listed one.
  */
 describe('peer declarations match what the bundled plugins demand', () => {
   const own = JSON.parse(readFileSync('package.json', 'utf-8')) as {
@@ -39,7 +33,7 @@ describe('peer declarations match what the bundled plugins demand', () => {
   }
 
   /*
-   * Every package installed to serve our `dependencies`, transitively. Under pnpm a package's
+   * Every package installed to serve `dependencies`, transitively. Under pnpm a package's
    * own dependencies are linked beside it, in the `node_modules` holding its real path.
    */
   function listProductionManifests(): Manifest[] {
@@ -92,9 +86,9 @@ describe('peer declarations match what the bundled plugins demand', () => {
   })
 
   /*
-   * `engines.node` is a promise to the consumer's package manager, and it was three majors
-   * below what the bundled plugins declare: a Node 18 consumer installed cleanly and then hit
-   * an unsupported runtime the first time a dynamic plugin import ran.
+   * `engines.node` is a promise to the consumer's package manager, so a range below the
+   * plugins' lets a consumer install cleanly and then hit an unsupported runtime on the first
+   * dynamic plugin import.
    */
   it('claims only node versions every bundled plugin supports', () => {
     const ours = own.engines.node
@@ -114,18 +108,9 @@ describe('peer declarations match what the bundled plugins demand', () => {
 })
 
 /*
- * Lazy-plugin guard.
- *
- * A static import is evaluated the moment the config module loads, so every consumer pays for
- * it whether or not the blocks using it are ever built. These three plugins serve one
- * framework each and cost ~380ms together, and a config load happens once per lint worker
- * (ESLint spawns one per core under `--concurrency`), so loading them eagerly charges a plain
- * TypeScript repo for Vue and Tailwind support it never receives.
- *
- * The invariant: the compiled output may reference them only through a dynamic `import()`,
- * reached inside the branch that actually needs them. This is asserted against the bundle
- * rather than at runtime because a static import has no observable runtime signature beyond
- * timing, whereas here it is exact.
+ * These three plugins serve one framework each and cost ~380ms together on every config load
+ * (one per lint worker), so a static import charges a plain TypeScript repo for support it
+ * never receives. The bundle is checked, since a static import shows at runtime only as time.
  */
 describe('framework-specific plugins are loaded lazily, not at config-module load', () => {
   const LAZY_PLUGINS = [
@@ -151,12 +136,9 @@ describe('framework-specific plugins are loaded lazily, not at config-module loa
 })
 
 /*
- * Declaration-chain guard.
- *
  * `tsc --emitDeclarationOnly` treats a `.d.ts` INPUT as already emitted and silently skips it,
- * so writing a types-only module as `src/x.d.ts` leaves `dist/` with declarations importing a
- * `./x.js` that was never written. Consumers then see `any` where an option type should be,
- * and nothing else here notices: lint, tests and the build all stay green.
+ * so a types-only `src/x.d.ts` leaves `dist/` importing a `./x.js` that was never written.
+ * Consumers then see `any` where an option type should be, while lint, tests and build pass.
  */
 describe('the published declarations resolve each other', () => {
   const declarations = globSync(['dist/**/*.d.ts'], { absolute: true })

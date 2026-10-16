@@ -1,4 +1,4 @@
-/* The `filenameCase` option: enforcing one casing convention on source filenames. */
+/* The `filenameCase` option, which enforces one casing convention on source filenames. */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { GLOB_VUE } from '@antfu/eslint-config'
@@ -13,8 +13,8 @@ export interface FilenameCaseOptions {
    * Casing for `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` files, or `false` to leave them
    * unchecked. Default: `'camelCase'`.
    *
-   * `.tsx` and `.jsx` are never checked: one repo legitimately holds PascalCase components and
-   * camelCase hooks under the same extension, so no single casing is right for them.
+   * `.tsx` and `.jsx` are never checked, because one repo legitimately holds PascalCase
+   * components and camelCase hooks under the same extension.
    */
   ts?: FilenameCase | false
 
@@ -29,11 +29,11 @@ export interface FilenameCaseOptions {
 }
 
 /*
- * Paths whose FILENAME is load-bearing under Vue/Nuxt file-based conventions: renaming one
- * changes a route or URL, or stops the framework finding the file at all. Applied only where
- * Vue support is on, so a plain TS repo keeps the check everywhere.
+ * Paths whose FILENAME Vue/Nuxt file-based conventions dictate, since renaming one changes a
+ * route or URL, or stops the framework finding the file at all. Applied only where Vue
+ * support is on.
  *
- * The last glob covers dynamic route segments (`[id].vue`, `[...slug].vue`); its backslash
+ * The last glob covers dynamic route segments (`[id].vue`, `[...slug].vue`). Its backslash
  * escapes minimatch's character-class syntax so the bracket is matched literally.
  */
 const FRAMEWORK_FILENAME_EXEMPTIONS = [
@@ -54,7 +54,7 @@ const GLOB_FILENAME_CASE_TS = '**/*.{ts,mts,cts,js,mjs,cjs}'
  * one for `.vue`.
  *
  * The rule cannot autofix, since renaming a file on disk would break every import of it, so
- * both blocks only report; the fix is a manual `git mv` plus an import rewrite.
+ * both blocks only report, and the fix is a manual `git mv` plus an import rewrite.
  *
  * @param options Which casing per extension, and what to exempt. See
  *   {@link FilenameCaseOptions}.

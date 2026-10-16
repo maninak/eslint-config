@@ -1,7 +1,4 @@
-/*
- * Tailwind detection and rules: finding the installed Tailwind (however transitively), finding
- * the project's theme, and building the `better-tailwindcss` blocks around both.
- */
+/* Tailwind detection (the install and the theme) and the `better-tailwindcss` blocks. */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
@@ -16,10 +13,8 @@ import {
 
 /*
  * Packages that mean the consumer writes Tailwind classes, even when `tailwindcss` itself is
- * never declared: `@nuxt/ui` v4 depends on Tailwind v4 and ships nothing but Tailwind-classed
- * components, and the two `@tailwindcss/*` build plugins are how a v4 project wires Tailwind
- * into vite or postcss. taiga-grove declares only `@nuxt/ui`, which is exactly why it had no
- * Tailwind linting at all: a bare `tailwindcss` check never saw it.
+ * never declared. `@nuxt/ui` v4 ships Tailwind-classed components on Tailwind v4, and the
+ * `@tailwindcss/*` build plugins wire Tailwind v4 into vite or postcss.
  */
 
 const TAILWIND_CARRIERS = [
@@ -39,9 +34,9 @@ export function isTailwindInConsumerDeps(): boolean {
  * search the plugin itself does. Returns the package directory, or `undefined` if there is
  * none the plugin could load.
  *
- * Declared deps are the wrong question here: pnpm leaves a transitively-installed Tailwind
- * unlinked from any `node_modules` the consumer's cwd can see, so a project can depend on
- * Tailwind through `@nuxt/ui` and still have nothing here to find.
+ * Declared deps are the wrong question here, because pnpm leaves a transitively-installed
+ * Tailwind unlinked from any `node_modules` the consumer's cwd can see, so a project can
+ * depend on Tailwind through `@nuxt/ui` and still have nothing here to find.
  */
 export function findTailwindInstall(startDir: string): string | undefined {
   return findInstalledPackage('tailwindcss', startDir)
@@ -63,25 +58,15 @@ export interface TailwindInstall {
   major: number | undefined
 }
 
+const tailwindInstallCache = new Map<string, TailwindInstall | undefined>()
+
 /**
  * Finds a Tailwind the plugin can actually load, including one the consumer never declared.
  *
- * pnpm's strict layout leaves a transitively-installed Tailwind unlinked from anything the
- * consumer's cwd can see, so a project depending on Tailwind through `@nuxt/ui` has nothing to
- * resolve from its own root. That copy does exist, next to the carrier that pulled it in, so
- * when the cwd comes up empty we look again from each carrier. The plugin takes a `cwd` option
- * for exactly this ("the working directory to resolve tailwindcss and the config from"), which
- * lets us point its resolver at the copy we found instead of asking the consumer to declare a
- * dependency they do not otherwise use.
- *
- * The carrier directory is REALPATH'd before it is handed over, and that is load-bearing. pnpm
- * links carriers into the consumer's `node_modules` from a central store, and the plugin's
- * resolver walks up from the literal path it is given without resolving symlinks first: given
- * the link it climbs the consumer's tree and finds nothing, given the real path it climbs the
- * store and finds Tailwind. Both were tried against the plugin's own resolver.
+ * When nothing resolves from the workspace, it looks again from each carrier package, since
+ * pnpm installs a transitive Tailwind next to the carrier that pulled it in, unlinked from the
+ * consumer's root. `resolveFrom` then points the plugin's `cwd` option at that carrier.
  */
-const tailwindInstallCache = new Map<string, TailwindInstall | undefined>()
-
 export function resolveTailwindInstall(): TailwindInstall | undefined {
   const cacheKey = process.cwd()
   if (tailwindInstallCache.has(cacheKey)) {
@@ -94,11 +79,8 @@ export function resolveTailwindInstall(): TailwindInstall | undefined {
 }
 
 function findTailwindInstallUncached(): TailwindInstall | undefined {
-  /*
-   * A dependency declared by a sub-package is installed into that package's `node_modules`, so
-   * a workspace has to be searched package by package. taiga-grove keeps `@nuxt/ui` under
-   * `apps/web`, and searching only the cwd found nothing there.
-   */
+  // A sub-package's dependency is installed into that package's `node_modules`, so a
+  // workspace has to be searched package by package
   const searchRoots = [process.cwd(), ...getWorkspacePackageDirs()]
 
   for (const root of searchRoots) {
@@ -109,13 +91,19 @@ function findTailwindInstallUncached(): TailwindInstall | undefined {
   }
 
   for (const root of searchRoots) {
-    // `tailwindcss` itself is skipped: the loop above already answered it for every root.
+    // `tailwindcss` itself is skipped, since the loop above already answered it for every root
     for (const carrier of TAILWIND_CARRIERS.filter((name) => name !== 'tailwindcss')) {
       const carrierDir = findInstalledPackage(carrier, root)
       if (!carrierDir) {
         continue
       }
 
+      /*
+       * The carrier is REALPATH'd, because pnpm links carriers in from a central store and the
+       * plugin's resolver climbs the literal path without resolving symlinks. Given the link
+       * it finds nothing, and given the real path it finds Tailwind (both tried against that
+       * resolver).
+       */
       let resolveFrom: string
       try {
         resolveFrom = realpathSync(carrierDir)
@@ -158,8 +146,8 @@ export const TAILWIND_CONFIG_NAMES = [
 /*
  * The v4 entry point is the CSS file that pulls Tailwind in whole, with or without the
  * `source()`, `layer()` and `theme()` qualifiers v4 allows after the specifier. A partial
- * import (`@import "tailwindcss/utilities"`) deliberately does not match: a file taking one
- * layer is not where the theme is defined.
+ * import (`@import "tailwindcss/utilities"`) deliberately does not match, because a file
+ * taking one layer is not where the theme is defined.
  */
 const IMPORTS_TAILWIND = /@import\s+(?:url\(\s*)?["']tailwindcss["']/
 
@@ -179,17 +167,12 @@ export interface TailwindThemeDetection {
 }
 
 /**
- * Finds the project's Tailwind theme instead of asking for it, which is how the rest of this
- * preset behaves and what consumers expect.
+ * Finds the project's Tailwind theme, a v3 config file with a known name at the root or the
+ * one CSS file that imports Tailwind whole.
  *
- * A v3 theme is a config file with a known name at the root. A v4 theme is whichever CSS file
- * imports Tailwind, which can only be found by reading them, so this globs the project's CSS
- * and looks inside. Exactly one hit is the answer. Several is a genuinely ambiguous project
- * and stays the caller's problem to disambiguate, because picking one at random would lint
- * every other app in the repo against the wrong theme, silently.
- *
- * `major` decides which form to prefer when a project carries both, e.g. a v4 codebase keeping
- * a legacy `tailwind.config.js` around for `@config`.
+ * Several such CSS files leave `theme` unset, because picking one would silently lint every
+ * other app in the repo against the wrong theme. `major` decides which form to prefer when a
+ * project carries both, e.g. a v4 codebase keeping a legacy `tailwind.config.js` around.
  */
 export function detectTailwindTheme(major: number | undefined): TailwindThemeDetection {
   const root = process.cwd()
@@ -212,15 +195,12 @@ export function detectTailwindTheme(major: number | undefined): TailwindThemeDet
   return { entryPoints }
 }
 
-/*
- * Every CSS file under `root` that pulls Tailwind in whole, as absolute paths.
- *
- * Deliberately NOT memoized, though two features ask within one config build. Measured on a
- * 600-stylesheet tree: caching the result came out at 725-742ms against 719-738ms uncached,
- * so the second pass costs nothing the page cache does not already absorb. The file listing
- * underneath IS cached, because that walk is the part that is not free.
- */
+/** Every CSS file under `root` that pulls Tailwind in whole, as absolute paths. */
 export function findTailwindEntryPoints(root: string): string[] {
+  /*
+   * Deliberately NOT memoized, though two features ask. On a 600-stylesheet tree, caching came
+   * out at 725-742ms against 719-738ms uncached. The file listing underneath IS cached.
+   */
   return findProjectCssFiles(root).filter((file) => {
     try {
       return IMPORTS_TAILWIND.test(stripCssComments(readFileSync(file, 'utf8')))
@@ -237,42 +217,38 @@ function stripCssComments(source: string): string {
 
 /**
  * Where the Tailwind rules should read your theme from. Give at most one, whichever matches
- * your Tailwind major; given neither, the preset finds it.
+ * your Tailwind major. Given neither, the preset finds it.
  *
- * Nothing is ever guessed. The plugin reads your theme from this file, and given nothing it
- * falls back to Tailwind's stock theme: it would then enforce a class order the project never
- * configured and call every themed class unknown. So detection either finds exactly one answer
- * or reports that it could not, and these options are how you settle it when it could not.
+ * Nothing is ever guessed, because given no theme the plugin falls back to Tailwind's stock
+ * theme, enforcing a class order the project never configured and calling every themed class
+ * unknown. These options settle what detection reports it could not.
  */
 export interface TailwindOptions {
   /**
-   * Tailwind v4: path to the CSS entry point that pulls Tailwind in, relative to the
+   * Path to the Tailwind v4 CSS entry point that pulls Tailwind in, relative to the
    * consumer's cwd, e.g. `'apps/web/assets/css/main.css'` for a file starting
    * `@import "tailwindcss"`.
    */
   entryPoint?: string
 
   /**
-   * Tailwind v3: path to the `tailwind.config.js` that defines the theme, relative to the
-   * consumer's cwd. The plugin can also find this by itself, but a found-or-else-stock-theme
-   * search is exactly the silent wrong answer this option exists to rule out.
+   * Path to the Tailwind v3 `tailwind.config.js` that defines the theme, relative to the
+   * consumer's cwd.
    */
   tailwindConfig?: string
 }
 
 /**
  * Why the Tailwind rules cannot run against `theme`, worded for the consumer, or `undefined`
- * when they can. The caller decides whether that is fatal: a theme the consumer configured by
- * hand should fail loudly, one the preset detected should only warn.
+ * when they can.
  *
- * This runs before any rule does, because the failure it guards against is not a rule quietly
- * switching itself off. It is an uncaught throw from inside the plugin, part-way through a
+ * It catches, before any rule runs, what the plugin would otherwise throw part-way through a
  * lint, with a stack trace about `enhanced-resolve` and no hint of what to change.
  */
 export function findTailwindThemeProblem(theme: TailwindTheme): string | undefined {
   /*
-   * Spelled out rather than `Object.entries`, whose fallback overload types the value as `any`
-   * on an interface with no index signature, quietly costing the check its type safety.
+   * The pairs are spelled out, because `Object.entries` falls back to an overload typing the
+   * value as `any` on an interface with no index signature, quietly costing the type safety.
    */
   const given: [key: string, value: string | undefined][] = [
     ['entryPoint', theme.entryPoint],
@@ -294,11 +270,9 @@ export function findTailwindThemeProblem(theme: TailwindTheme): string | undefin
   }
 
   /*
-   * A v4 entry point pulls Tailwind in with `@import "tailwindcss"`, and Tailwind's own loader
-   * resolves that import relative to the FILE, not to anything we can redirect: the plugin's
-   * `cwd` reaches its version check and its v3 config loader, but not this. So a copy of
-   * Tailwind that only a dependency installed satisfies everything except the one import that
-   * matters, and the lint dies on it.
+   * Tailwind's own loader resolves a v4 entry point's `@import "tailwindcss"` relative to the
+   * FILE, beyond the reach of the plugin's `cwd`. A Tailwind that only a dependency installed
+   * then satisfies everything except that import, and the lint dies on it.
    */
   if (theme.entryPoint !== undefined) {
     const entryPoint = path.resolve(process.cwd(), theme.entryPoint)
@@ -319,13 +293,8 @@ export function findTailwindThemeProblem(theme: TailwindTheme): string | undefin
 }
 
 /**
- * Builds the Tailwind CSS blocks: the plugin's `recommended` set, plus the two rules this
+ * Builds the Tailwind CSS blocks, the plugin's `recommended` set plus the two rules this
  * preset switches off.
- *
- * `enforce-consistent-line-wrapping` is off because it rewraps class strings across lines,
- * which is formatting, and formatting here belongs to prettier; leaving both on puts two
- * fixers on the same attribute. `no-unknown-classes` is off because a real project mixes
- * Tailwind utilities with its own class names, and this preset has never demanded otherwise.
  *
  * @param options Where the project's Tailwind theme lives. See {@link TailwindOptions}.
  * @param install The Tailwind to lint against. See {@link resolveTailwindInstall}.
@@ -345,11 +314,6 @@ async function buildTailwindBlocks(
     )
   }
 
-  /*
-   * Fail loudly rather than letting the plugin fall back to the stock theme or die mid-lint.
-   * Callers that can degrade instead ask {@link findTailwindThemeProblem} first; reaching here
-   * with a broken theme means nobody did, and silence would be the worst of the three.
-   */
   const problem = findTailwindThemeProblem(options)
   if (problem) {
     throw new Error(`[@maninak/eslint-config] ${problem}`)
@@ -363,9 +327,8 @@ async function buildTailwindBlocks(
   }
 
   /*
-   * Imported here rather than at module scope so that only a consumer who actually switched
-   * the Tailwind rules on pays the ~93ms it costs to load. Deliberately after the checks
-   * above, so a misconfigured path still fails fast without loading anything.
+   * The plugin is imported lazily, so only a consumer with the Tailwind rules on pays the
+   * ~93ms it costs to load. It loads after the checks above, so a bad path fails fast.
    */
   const pluginBetterTailwind = interopDefault(
     interopDefault(await import('eslint-plugin-better-tailwindcss')),
@@ -390,7 +353,10 @@ async function buildTailwindBlocks(
       name: 'maninak/tailwindcss/overrides',
       files,
       rules: {
+        // Rewrapping class strings is formatting, which prettier owns, and two fixers would
+        // fight over one attribute
         'better-tailwindcss/enforce-consistent-line-wrapping': 'off',
+        // A real project mixes Tailwind utilities with its own class names
         'better-tailwindcss/no-unknown-classes': 'off',
       },
     },
@@ -398,20 +364,12 @@ async function buildTailwindBlocks(
 }
 
 /**
- * The Tailwind blocks, or none plus a one-off explanation.
+ * The Tailwind blocks, or none plus a one-off explanation, since saying nothing would leave a
+ * repo using Tailwind quietly unlinted.
  *
- * Saying nothing when Tailwind is clearly in use would leave a repo quietly unlinted, which is
- * how taiga-grove ended up with ~1500 unchecked class attributes: it carries Tailwind through
- * `@nuxt/ui` and never declared `tailwindcss`, so nothing ever switched the rules on and
- * nothing ever said why.
- *
- * Detection does the asking now. A theme the preset can find on its own is one the consumer
- * should not have to write down, so the rules come on by themselves and the options exist for
- * the cases detection reports it could not settle.
- *
- * An explicitly-configured theme still fails loudly, because the consumer asked for these
- * rules by name and silently not running them would be the worse answer. A DETECTED one only
- * ever warns: nobody asked for it, so a repo that cannot support it should still lint.
+ * Rejects when an explicitly configured theme cannot be used, because the consumer asked for
+ * these rules by name. A DETECTED theme only ever warns, so a repo that cannot support it
+ * still lints.
  */
 export async function resolveTailwindBlocks(
   option: false | TailwindOptions | undefined,

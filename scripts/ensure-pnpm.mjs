@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
-// Enforces pnpm for contributors of this repo so the lockfile stays in sync.
-// No-op when this package is installed as a dependency.
+// Enforces pnpm in a dev checkout so the lockfile stays in sync, and no-ops as a dependency
 
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'

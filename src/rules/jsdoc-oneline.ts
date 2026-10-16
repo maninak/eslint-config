@@ -9,7 +9,7 @@ const DEFAULT_MAX_COLUMNS = 80
  * within the configured print width.
  *
  * Left untouched:
- * - Blocks that carry any `@tag` (`@param`, `@returns`, and so on): those stay multiline.
+ * - Blocks that carry any `@tag` (`@param`, `@returns`, and so on).
  * - Blocks with a blank line in the description (deliberate multi-paragraph prose).
  * - Blocks whose single-line form would exceed the print width.
  * - Non-JSDoc block comments (a `/*` that is not `/**`) and line comments.
@@ -48,7 +48,7 @@ const jsdocOneline: Rule.RuleModule = {
      * (it carries a tag or contains a blank line in its body).
      */
     function normalizeDescription(comment: Comment): string | undefined {
-      // `comment.value` is the text between `/*` and `*/`, so it starts with the leading `*`.
+      // `comment.value` is the text between `/*` and `*/`, so it starts with the leading `*`
       const inner = comment.value.replace(/^\*/, '')
 
       const rawLines = inner.split('\n')
@@ -59,7 +59,7 @@ const jsdocOneline: Rule.RuleModule = {
         return undefined
       }
 
-      // A blank line between content lines signals deliberate multi-paragraph prose.
+      // A blank line between content lines signals deliberate multi-paragraph prose
       const firstContent = contentLines.findIndex((line) => line.length > 0)
       const lastContent =
         contentLines.length -
@@ -74,7 +74,7 @@ const jsdocOneline: Rule.RuleModule = {
 
       const text = nonEmpty.join(' ').replace(/\s+/g, ' ').trim()
 
-      // Any JSDoc tag means this is not a plain description; leave it to the jsdoc plugin.
+      // Any JSDoc tag means this is not a plain description, so the jsdoc plugin owns it
       if (/(?:^|\s)@\w/.test(text)) {
         return undefined
       }
@@ -102,7 +102,7 @@ const jsdocOneline: Rule.RuleModule = {
         return
       }
 
-      // Only collapse when the result fits; otherwise leave the block as-is.
+      // Only collapse when the result fits
       if (startColumn + singleLine.length > maxColumns) {
         return
       }

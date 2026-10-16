@@ -1,8 +1,4 @@
-/*
- * Repairs applied to the config array antfu returns, in place. Each one exists because a
- * block antfu ships is wrong for a consumer shape it did not anticipate, so none of them can
- * be expressed as another block appended to the end.
- */
+/* In-place repairs to antfu's config array, for faults an appended block cannot fix. */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
@@ -11,21 +7,16 @@ import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
  * Drops a plugin registration that would collide with one an earlier block already made under
  * the same key, keeping the rest of the offending block intact.
  *
- * Flat config throws `Cannot redefine plugin "x"` when two blocks register DISTINCT objects
- * under one key, and two copies of the same plugin package resolved at different versions are
- * distinct objects. antfu and `@nuxt/eslint-config` both register `ts` and `vue`, so whenever
- * their transitive plugin versions fail to dedupe in the store, every Nuxt consumer's lint
- * dies on the first file. Stripping the later registration leaves the winning plugin to serve
- * that prefix, which is safe only because the rules stay checked below.
- *
- * A rule whose prefix was stripped and which the winning plugin does not implement is deleted
- * and reported on stderr, rather than left to fail later as an opaque flat-config error.
- *
- * Rewrites blocks by replacing them in `configs` rather than editing them in place: some are
- * module-level singletons, a plugin's exported `configs.recommended` above all, and editing
- * those would leak into every later `maninak()` call in the process.
+ * The winning plugin then serves that prefix, so a rule it does not implement is deleted and
+ * reported on stderr.
  */
 export function dedupePluginRegistrations(configs: TypedFlatConfigItem[]): void {
+  /*
+   * Flat config throws `Cannot redefine plugin "x"` when two blocks register DISTINCT objects
+   * under one key, as two installed versions of one plugin are. antfu and
+   * `@nuxt/eslint-config` both register `ts` and `vue`, so an undeduped store kills every Nuxt
+   * lint on its first file.
+   */
   const winners = new Map<string, unknown>()
   const strippedPrefixes = new Set<string>()
 
@@ -46,6 +37,8 @@ export function dedupePluginRegistrations(configs: TypedFlatConfigItem[]): void 
     }
 
     if (survivors) {
+      // The block is replaced, never edited, because editing a module-level singleton (a
+      // plugin's exported `configs.recommended`) would leak into every later `maninak()` run
       configs[index] = { ...block, plugins: survivors }
     }
   })
@@ -89,19 +82,16 @@ export function dedupePluginRegistrations(configs: TypedFlatConfigItem[]): void 
 /**
  * Stops the JavaScript-shaped config blocks claiming `.css` files.
  *
- * A flat-config block with no `files` key applies to every file that gets linted, and antfu
- * ships about ten of them carrying some 200 JS rules between them. That is harmless while the
- * only extra languages are JSON, YAML and TOML, whose parsers produce an ESTree-shaped AST the
- * rules simply never match against. CSS is not parsed, it is a LANGUAGE, and its `SourceCode`
- * has no `getAllComments`: core rules do not fail to match on it, they throw while loading, so
- * `no-irregular-whitespace` alone takes down the lint of any CSS file. Verified before and
- * after.
- *
  * Blocks that already scope themselves with `files` are left alone, and so is a bare
- * global-ignore entry, where adding to `ignores` would exclude CSS from the lint entirely
- * rather than from one block.
+ * global-ignore entry, where adding to `ignores` would exclude CSS from the whole lint.
  */
 export function keepJavascriptBlocksOffCss(configs: TypedFlatConfigItem[]): void {
+  /*
+   * A block with no `files` key applies to every linted file. That is harmless for JSON, YAML
+   * and TOML, whose parsers yield an ESTree AST. CSS is a LANGUAGE whose `SourceCode` has no
+   * `getAllComments`, so core JS rules throw while loading on it, and
+   * `no-irregular-whitespace` alone takes down the lint of any CSS file.
+   */
   for (const config of configs) {
     if (config.files) {
       continue
@@ -120,15 +110,10 @@ const ANTFU_UNICORN_BLOCK_NAME = 'antfu/unicorn/rules'
 /**
  * Re-applies antfu's unicorn rules to single-file components.
  *
- * antfu v9.3 scoped that block to `**\/*.?([cm])[jt]s?(x)`, which correctly stopped the rules
- * leaking onto JSON and TOML but also stopped them reaching `.vue`, where a Vue or Nuxt
- * consumer keeps most of its code. Nothing errors when that happens: every rule in that
- * block, `unicorn/error-message`, `unicorn/throw-new-error` and `unicorn/prefer-node-protocol`
- * among them, simply stops running. The mirrored block is inserted directly after the source,
- * so every later block, `maninak/prettier-vue` above all, still overrides it.
- *
- * No-ops once antfu's own glob covers `.vue` again, and reports on stderr if the source block
- * is gone, since a silent no-op here is the exact regression this exists to prevent.
+ * The mirrored block is inserted directly after the source, so every later block,
+ * `maninak/prettier-vue` above all, still overrides it. No-ops once antfu's own glob covers
+ * `.vue`, and reports on stderr if the source block is gone, since a silent no-op is the
+ * regression this exists to prevent.
  */
 export function restoreUnicornRulesOnVue(configs: TypedFlatConfigItem[]): void {
   const index = configs.findIndex((block) => block.name === ANTFU_UNICORN_BLOCK_NAME)
@@ -152,6 +137,8 @@ export function restoreUnicornRulesOnVue(configs: TypedFlatConfigItem[]): void {
     return
   }
 
+  // antfu scopes the source block to `**/*.?([cm])[jt]s?(x)`, so without this mirror every
+  // unicorn rule silently stops running on `.vue`, where a Vue app keeps most of its code
   configs.splice(index + 1, 0, {
     name: 'maninak/unicorn/vue',
     files: [GLOB_VUE],

@@ -24,7 +24,7 @@ const prettier = interopDefault(pluginPrettier)
 
 /*
  * `eslint-plugin-prettier` types `configs` as a generic ESLint config map, so the recommended
- * entry's `rules` is not reachable through it. Asserted once here rather than at the use site.
+ * entry's `rules` is not reachable through it.
  */
 const prettierRecommendedRules = (
   prettier.configs?.['recommended'] as { rules?: Record<string, unknown> } | undefined
@@ -35,27 +35,22 @@ const prettierRulesFixingConflictsWithEslint = {
 }
 delete prettierRulesFixingConflictsWithEslint['vue/html-self-closing']
 /*
- * `curly` is in eslint-config-prettier's list because its `multi-line` and `multi-or-nest`
- * forms fight prettier over where a brace goes. The `all` form below does not: prettier keeps
- * whichever branch style you wrote, so it enforces nothing here and dropping the disable is
- * the only way `curly: 'all'` survives. Left in, this block silently switched braces off for
- * every file type the preset lints, since it is spread into a LATER block than the one
- * setting the rule.
+ * `curly` is in eslint-config-prettier's list for its `multi-line` and `multi-or-nest` forms,
+ * which fight prettier over braces. The `all` form does not, and this disable, spread into a
+ * LATER block than `curly: 'all'`, would silently switch braces off for every linted file.
  */
 delete prettierRulesFixingConflictsWithEslint['curly']
 
-/**
- * Hands every rule of `plugin` a context that still has `getSourceCode()`.
- *
- * ESLint 10 removed the method in favour of `context.sourceCode`, and
- * `eslint-plugin-prettier-vue@5.0.0` calls it the moment Prettier finds any difference, so
- * linting a `.vue` file that is not already formatted threw a `TypeError` instead of
- * reporting the diff. Upstream has not released since 2023, and a `pnpm patch` here would not
- * reach consumers. Revisit when the plugin ships a release that reads `context.sourceCode`.
- */
+/** Hands every rule of `plugin` a context that still has `getSourceCode()`. */
 function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule> }>(
   plugin: T,
 ): T {
+  /*
+   * ESLint 10 removed the method, and `eslint-plugin-prettier-vue@5.0.0` calls it whenever
+   * Prettier finds a difference, so an unformatted `.vue` file throws a `TypeError`. The fix
+   * lives here, since upstream has not released since 2023 and `pnpm patch` would not reach
+   * consumers. Revisit when the plugin reads `context.sourceCode`.
+   */
   const rules = Object.fromEntries(
     Object.entries(plugin.rules).map(([name, rule]) => [
       name,
@@ -77,14 +72,13 @@ function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule>
 /**
  * Merges the consumer's `prettier` option over the preset's Prettier options.
  *
- * Both prettier plugins spread these inline options over the Prettier config file they resolve
- * for each file, and hand them to a worker thread. So `plugins` and `parser` are left out: the
- * config file already supplies them, and a plugin object cannot cross into the worker. An
- * inline `overrides` is ignored by Prettier, and a config file's `overrides` lose to any
- * option set here, so an override of an option the preset sets is reported rather than
- * silently dropped. Keys set to `undefined` are skipped so they cannot erase a preset value.
+ * Drops `plugins` and `parser`, and skips keys set to `undefined` so they cannot erase a
+ * preset value. Warns about any `overrides` entry setting an option the result carries, since
+ * a config file's `overrides` lose to these options and an inline one is ignored.
  */
 function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
+  // Both prettier plugins hand these options to a worker thread, which a plugin object cannot
+  // cross into, and the resolved config file already supplies `plugins` and `parser`
   const { overrides = [], plugins: _plugins, parser: _parser, ...rest } = consumerOptions
   const definedOptions = Object.fromEntries(
     Object.entries(rest).filter(([, value]) => value !== undefined),
@@ -105,15 +99,12 @@ function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
 }
 
 /**
- * Builds the maninak rule preset. Returns a tuple `[maninakOptionsForAntfu, ...flatBlocks]`:
- * the first element is the options object passed to antfu's factory, the rest are flat-config
- * items appended after antfu has run.
+ * Builds the maninak rule preset. Returns a tuple `[maninakOptionsForAntfu, ...flatBlocks]`,
+ * whose first element is the options object passed to antfu's factory, and whose rest are
+ * flat-config items appended after antfu has run.
  *
- * Exported as a function (not a static array) so that gates which depend on the consumer's
- * environment, like `isInConsumerDeps('tailwindcss')` and the consumer's Vue version, evaluate
- * lazily on every `maninak()` call. A static array would freeze those gates at module-load
- * time, which works fine in real consumer setups but breaks tests that run multiple specs
- * under different cwds.
+ * The gates that read the consumer's environment, like the Vue version and
+ * `isInConsumerDeps('nuxt')`, evaluate on every call, which tests in other cwds rely on.
  */
 export default async function buildPreset({
   prettierOverrides = {},
@@ -130,8 +121,7 @@ export default async function buildPreset({
   const printWidth = prettierOptions.printWidth!
   /*
    * Loaded only where Vue support is on, because these two cost ~290ms to import and a
-   * repo without Vue never gets the blocks below that use them. Each unwrap mirrors exactly
-   * what the static default import it replaced produced, so the blocks are unchanged.
+   * repo without Vue never gets the blocks below that use them.
    */
   const pluginVueScopedCss = vueEnabled
     ? interopDefault(await import('eslint-plugin-vue-scoped-css'))
@@ -149,15 +139,15 @@ export default async function buildPreset({
       stylistic: false,
       typescript: {
         // Rules that do NOT require type information (applied to all TS files,
-        // regardless of whether `tsconfigPath` is set by the consumer).
+        // regardless of whether `tsconfigPath` is set by the consumer)
         overrides: {
           /*
            * Rules implemented by `@typescript-eslint` (exposed as `ts/` in antfu) follow.
            * ==================================================================================
            */
 
-          // antfu default: ['error', { minimumDescriptionLength: 3, ... }]. Maninak turns off
-          // (ts-expect-error and ts-ignore are sometimes the pragmatic escape hatch).
+          // antfu default: ['error', { minimumDescriptionLength: 3, ... }]. This is off,
+          // because `ts-expect-error` and `ts-ignore` are sometimes the pragmatic way out.
           'ts/ban-ts-comment': 'off',
 
           // antfu default: ['error', 'type']. Maninak prefers interface for structural types.
@@ -176,11 +166,12 @@ export default async function buildPreset({
           'no-nested-ternary': 'warn',
           'complexity': ['warn', { max: 25 }],
 
-          'ts/no-explicit-any': 'warn', // antfu default: off.
-          'ts/no-extraneous-class': 'warn', // antfu default: off.
-          'ts/no-import-type-side-effects': 'warn', // antfu default: off.
-          'ts/unified-signatures': 'warn', // antfu default: off.
-          'ts/no-unused-vars': 'off', // antfu default: off. Managed by unused-imports plugin instead.
+          'ts/no-explicit-any': 'warn', // antfu default: off
+          'ts/no-extraneous-class': 'warn', // antfu default: off
+          'ts/no-import-type-side-effects': 'warn', // antfu default: off
+          'ts/unified-signatures': 'warn', // antfu default: off
+          // antfu default: off. The unused-imports plugin owns unused variables.
+          'ts/no-unused-vars': 'off',
 
           /*
            * Rules below have no antfu default (maninak additions)
@@ -219,71 +210,61 @@ export default async function buildPreset({
         },
 
         overridesTypeAware: {
-          // antfu default: error. Off in maninak: fire-and-forget is a frequent legitimate
-          // pattern in this codebase's domain (extension activation, UI side effects), and
-          // the rule's noise on intentional cases outweighed its catch rate for accidents.
+          // antfu default: error. This is off, because fire-and-forget (extension activation,
+          // UI side effects) is common and legitimate, so the noise outweighs the catches.
           'ts/no-floating-promises': 'off',
 
-          // antfu default: error.
+          // antfu default: error
           'ts/promise-function-async': 'warn',
 
           // antfu default: error. Fixable, but the auto-fix often inserts noisy String()
-          // conversions; downgrade to warn so the dev sees it and decides.
+          // conversions. It is downgraded to warn so the dev sees it and decides.
           'ts/restrict-template-expressions': 'warn',
 
           // antfu default: ['error', 'in-try-catch']. Maninak uses 'always' (always explicit
           // about async/await).
           'ts/return-await': ['warn', 'always'],
 
-          // Disabled: the rule's `allow*` options don't compose over union types, so a
-          // legitimately-written `if (!errorCode)` where
-          // `errorCode: string | number | undefined` still fires even with allowNullableString
-          // + allowNullableNumber options set.This creates noise without safety benefit, since
-          // `ts/no-unnecessary-condition` catches the genuinely problematic cases
-          // (always-true/always-false), while `ts/no-unsafe-member-access`
-          // and friends catch `any`-typed conditions.
+          // This is off, because the `allow*` options don't compose over union types, so
+          // `if (!errorCode)` on `string | number | undefined` fires even with both nullable
+          // options set
           'ts/strict-boolean-expressions': 'off',
 
-          // Type-aware additions not in antfu's defaults (all fixable, so warn).
+          // Type-aware additions not in antfu's defaults (all fixable, so warn)
           'ts/require-array-sort-compare': 'warn',
           'ts/prefer-readonly': 'warn',
           'ts/no-unnecessary-qualifier': 'warn',
           'ts/no-duplicate-type-constituents': 'warn',
           // `ignoreArrowShorthand` permits the common `() => sideEffectReturningVoid()`
-          // form (e.g. `{ dispose: () => watcher.close() }`), which is unambiguous and
-          // reads better as a one-liner than the brace-wrapped block the rule demands.
+          // form (e.g. `{ dispose: () => watcher.close() }`), which is unambiguous
           'ts/no-confusing-void-expression': ['warn', { ignoreArrowShorthand: true }],
         },
       },
     },
     {
       rules: {
-        // antfu's pnpm plugin enforces shellEmulator: true and trustPolicy: "no-downgrade"
+        // antfu's pnpm plugin enforces `shellEmulator: true` and `trustPolicy: "no-downgrade"`
         // via this rule. The trust-policy demand rejects legitimate dependency updates.
         'pnpm/yaml-enforce-settings': 'off',
         // antfu enables this for jsonc files. Key order in tsconfig.json (and similar) is
         // conventional and not alphabetical, and the rule fights that convention.
         'jsonc/sort-keys': 'off',
-        // antfu default: ['error', 'top-level']. Conflicts with our inline-type-imports
-        // preference (see `ts/consistent-type-imports` below) AND with `sort-imports`,
-        // which sorts top-level type-imports as a separate group. Turn off and let
-        // `ts/consistent-type-imports` enforce the inline style on new code.
+        // antfu default: ['error', 'top-level']. This is off, because it conflicts with the
+        // inline type imports `ts/consistent-type-imports` enforces, AND with `sort-imports`,
+        // which sorts top-level type imports as a separate group.
         'import/consistent-type-specifier-style': 'off',
       },
     },
     {
       /*
-       * Every rule below reads a JavaScript AST or JavaScript comment syntax, so the block is
-       * restricted to JS-family files. Left unrestricted it also reached the TOML, YAML, JSON
-       * and markdown files the base preset lints, where `spaced-comment` read a TOML `#` line
-       * as an unbalanced block comment and demanded a space before a block-comment terminator
-       * on every Cargo manifest. Markdown code fences keep these rules: they lint as virtual
-       * files whose names end in a real JS/TS extension.
+       * Every rule below reads a JavaScript AST or comment syntax, so the block is limited to
+       * JS-family files. On TOML, `spaced-comment` reads a `#` line as an unbalanced block
+       * comment. Markdown code fences keep these rules, as they lint as virtual JS/TS files.
        */
       files: scriptGlobs,
       plugins: {
         // antfu with `stylistic: false` does not register the @stylistic plugin, but
-        // we still need it for `style/member-delimiter-style` further below.
+        // `style/member-delimiter-style` further below needs it
         style: interopDefault(pluginStylistic),
         // A single registration for every custom maninak rule. Separate `maninak` plugin
         // objects under one key conflict in flat config, so all custom rules live here.
@@ -313,7 +294,7 @@ export default async function buildPreset({
             enforceForJSX: true,
           },
         ],
-        // Disabling antfu/curly lets `curly: 'all'` win unopposed.
+        // Disabling antfu/curly lets `curly: 'all'` win unopposed
         'antfu/curly': 'off',
         'curly': ['warn', 'all'],
         'no-debugger': 'warn',
@@ -332,10 +313,8 @@ export default async function buildPreset({
 
         // maninak additions follow
         'no-extra-boolean-cast': 'warn',
-        // Blank-line-before-return is owned by `maninak/compact-return` (declared below), not
-        // by padding-line. The custom rule requires a blank before return in normal bodies AND
-        // forbids one in compact two-statement bodies. Keeping that policy in padding-line too
-        // would make the two fixers fight over the compact case and never converge.
+        // `maninak/compact-return` owns blank lines before `return`, so padding-line must not
+        // set them too, or the two fixers fight over compact two-statement bodies forever
         'maninak/compact-return': 'warn',
         'padding-line-between-statements': [
           'warn',
@@ -348,12 +327,11 @@ export default async function buildPreset({
           { blankLine: 'any', prev: 'singleline-const', next: 'for' },
           { blankLine: 'any', prev: 'singleline-const', next: 'while' },
           { blankLine: 'any', prev: 'singleline-const', next: 'do' },
-          // Relax for co-located declarations used in functions
-          // e.g. defining a let/const/type/interface that gets used in the following func
-          // We blanket allow (`prev: '*'`) because there's no dedicated STATEMENT_TYPE
-          // for type/interface declarations...
+          // Relax for a let/const/type/interface declared right above the function using it.
+          // There is no STATEMENT_TYPE for type and interface declarations, so `prev: '*'`
+          // allows everything...
           { blankLine: 'any', prev: '*', next: 'function' },
-          // ...so immediately we restore requiring blank line for common things
+          // ...and these restore the blank line for the common cases
           { blankLine: 'always', prev: 'class', next: 'function' },
           { blankLine: 'always', prev: 'function', next: 'function' },
           { blankLine: 'always', prev: 'expression', next: 'function' },
@@ -382,7 +360,7 @@ export default async function buildPreset({
         'prefer-template': 'warn',
         'template-curly-spacing': 'warn',
         // Flag `async () => { await expr }` and auto-fix to `async () => await expr`. Prettier
-        // always expands block bodies to multiline; the concise form stays on one line.
+        // always expands block bodies to multiline. The concise form stays on one line.
         'maninak/prefer-concise-async-arrow': 'warn',
         'arrow-parens': ['warn', 'always', { requireForBlockBody: true }],
         'spaced-comment': [
@@ -413,9 +391,8 @@ export default async function buildPreset({
          * Rules from `eslint-plugin-unicorn` follow
          * ====================================================================================
          */
-        // antfu 9.3 flipped `checkNaN` off. The global `isNaN` coerces first, so
-        // `isNaN('foo')` is true while `Number.isNaN('foo')` is false. Restored at
-        // antfu's pre-9.3 severity.
+        // antfu inherits unicorn's default `checkNaN: false`. This sets it, so a bare `NaN`
+        // reports too.
         'unicorn/prefer-number-properties': [
           'error',
           { checkInfinity: false, checkNaN: true },
@@ -450,27 +427,26 @@ export default async function buildPreset({
          * ====================================================================================
          */
         // Collapse a description-only JSDoc block to a single line `/** text */` when it fits
-        // the print width, normalizing interior spacing. The official jsdoc plugin's
-        // `multiline-blocks` leaves single-line blocks with stray interior spaces intact, so
-        // this owns the whole normalization to guarantee every variant converges identically.
+        // the print width, normalizing the interior spacing `jsdoc/multiline-blocks` leaves
         'maninak/jsdoc-oneline': ['warn', { maxColumns: printWidth }],
-        // Wrap any JSDoc line past the print width onto continuation lines. Prettier never
-        // wraps comments and `max-len` is off, so nothing else bounds them. Split-only (never
-        // joins), so it cannot loop against `jsdoc-oneline` above, which only collapses blocks
-        // already within the width.
+        // Wrap any JSDoc line past the print width, since Prettier never wraps comments. It
+        // only acts on a block with a line past the width, and `jsdoc-oneline` only produces
+        // a line within it, so the two cannot loop.
         'maninak/jsdoc-max-len': ['warn', { maxColumns: printWidth }],
-        'antfu/if-newline': 'off', // conflict with prettier, and `curly: 'all'` owns braceless ifs
+        // It conflicts with prettier, and `curly: 'all'` owns braceless ifs
+        'antfu/if-newline': 'off',
         'antfu/import-dedupe': 'warn',
         'antfu/top-level-function': 'warn',
         'antfu/consistent-chaining': 'off', // conflict with prettier
-        'antfu/consistent-list-newline': ['warn', { CallExpression: false }], // conflict with prettier
+        // `CallExpression` conflicts with prettier
+        'antfu/consistent-list-newline': ['warn', { CallExpression: false }],
         // antfu/curly is declared at the top of this rules block (near its sibling curly rule)
 
         /*
          * Rules from `eslint-plugin-n` (exposed as `node/` in antfu) follow
          * ====================================================================================
          */
-        // antfu default: off . maninak enforces use of global process over importing it
+        // antfu default: off
         'node/prefer-global/process': ['warn', 'always'],
 
         /*
@@ -478,7 +454,7 @@ export default async function buildPreset({
          * Since maninak uses `stylistic: false`, antfu enables none of these by default.
          * ====================================================================================
          */
-        // `ts/member-delimiter-style` was removed from @typescript-eslint v8 and moved here.
+        // `ts/member-delimiter-style` was removed from @typescript-eslint v8 and moved here
         'style/member-delimiter-style': [
           'warn',
           {
@@ -532,9 +508,8 @@ export default async function buildPreset({
       /*
        * Rules for test files
        * ======================================================================================
-       * `eslint-plugin-jasmine` rules are used despite the name: these specific rules are
-       * framework-agnostic and work with any expect()-style API (Vitest, WDIO, Jest,
-       * Mocha+Chai, Jasmine, etc.).
+       * `eslint-plugin-jasmine` rules are used despite the name, because these ones are
+       * framework-agnostic and work with any expect()-style API.
        */
       files: [...GLOB_TESTS],
       // eslint-disable-next-line ts/no-unsafe-assignment
@@ -544,7 +519,7 @@ export default async function buildPreset({
         'jasmine/new-line-between-declarations': 'warn',
 
         // overrides to antfu's defaults:
-        // test titles are natural-language sentences; an uppercase first letter is right
+        // Test titles are natural-language sentences, so an uppercase first letter is right
         'test/prefer-lowercase-title': 'off',
         // fixable (renames test() to it()), so warn
         'test/consistent-test-it': ['warn', { fn: 'it' }],
@@ -574,7 +549,8 @@ export default async function buildPreset({
             name: 'maninak/vue-scoped-css/overrides',
             files: [GLOB_VUE],
             rules: {
-              'vue-scoped-css/no-unused-selector': 'off', // alias of require-selector-used-inside
+              // An alias of `require-selector-used-inside`
+              'vue-scoped-css/no-unused-selector': 'off',
               'vue-scoped-css/no-deprecated-v-enter-v-leave-class': 'error',
               'vue-scoped-css/require-selector-used-inside': 'warn',
               'vue-scoped-css/v-deep-pseudo-style': 'error',
@@ -612,10 +588,9 @@ export default async function buildPreset({
               'vue/no-v-html': 'error',
               'vue/require-prop-types': 'warn',
               'vue/require-default-prop': 'warn',
-              // The following rules are in eslint-config-prettier's Vue section (all `off`)
-              // but antfu's vue() config re-enables several of them because they don't use
-              // prettier. We disable explicitly so prettier-vue handles all Vue template
-              // formatting without circular fix conflicts.
+              // eslint-config-prettier switches these off, but antfu's vue() config can turn
+              // several back on, so they are off here to leave Vue template formatting to
+              // prettier-vue, since two fixers fighting over one template never converge
               'vue/html-indent': 'off',
               'vue/html-closing-bracket-newline': 'off',
               'vue/multiline-html-element-content-newline': 'off',
@@ -643,7 +618,7 @@ export default async function buildPreset({
 
               /*
                * Version-agnostic Vue rules
-               * Apply on any Vue major; useful for both Options API and Composition API.
+               * These apply on any Vue major, under the Options API and Composition API alike.
                * --------------------------------------------------------------------------
                */
               'vue/no-unused-properties': [
@@ -655,9 +630,7 @@ export default async function buildPreset({
               ],
               // Nuxt auto-imports its built-ins (NuxtLink, NuxtPage, ...) and every component
               // under `components/`, none of which this rule can see, so under Nuxt it only
-              // false-positives. Turn it off there; the real restore is the `@nuxt/eslint`
-              // module, whose generated flat config registers the auto-imported components.
-              // In non-Nuxt Vue projects the rule stays on, where it is genuinely useful.
+              // false-positives. The `@nuxt/eslint` module registers them and is the real fix.
               'vue/no-undef-components': isInConsumerDeps('nuxt') ? 'off' : 'warn',
               'vue/no-undef-properties': 'warn',
               'vue/max-template-depth': ['warn', { maxDepth: 8 }],
@@ -669,9 +642,8 @@ export default async function buildPreset({
 
               /*
                * Vue 3+ rules
-               * Type-based macros and the composition API. Auto-detected from the consumer's
-               * `vue` (or `nuxt`) dep range; manually override the rule level in your own
-               * `eslint.config.mjs` for a Vue 2 codebase if needed.
+               * Type-based macros and the composition API, gated on the `vue` (or `nuxt`) dep
+               * range. A Vue 2 codebase overrides them in its own `eslint.config.mjs`.
                * --------------------------------------------------------------------------
                */
               ...(isVueAtLeast(resolvedVueVersion, 3, 0)

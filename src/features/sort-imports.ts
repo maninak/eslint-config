@@ -1,7 +1,4 @@
-/*
- * Import ordering. The preset's own groups live here, in one place, so a consumer can insert a
- * custom group without restating every key ESLint would otherwise replace.
- */
+/* The preset's import ordering, and the `sortImports` option that splices groups into it. */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 
@@ -16,18 +13,8 @@ export type ImportGroup = string | [string, ...string[]]
 export const SORT_IMPORTS_SEVERITY = 'warn' as const
 
 /**
- * Import ordering, in one place so {@link buildSortImportsBlock} can extend it without a
- * consumer having to restate it. ESLint REPLACES a rule's options rather than merging them,
- * so a consumer adding a single custom group would otherwise have to copy every key here and
- * would silently stop tracking this preset the moment one of them changed.
- *
- * A function rather than a constant so every caller gets its own object, nested bundles
- * included. A shared literal here would be reachable from every `maninak()` result in the
- * process, and one mutation of it would follow into all of them.
- *
- * The return annotation is load-bearing twice over: it pins the scalars to their literal
- * types, and it contextually types each nested bundle as a tuple. Inferred, both widen to
- * `string` and `string[]`, which the typed rule signature rejects.
+ * The preset's `perfectionist/sort-imports` options, which {@link buildSortImportsBlock}
+ * extends with a consumer's custom groups.
  */
 export function buildSortImportsOptions(): {
   internalPattern: string[]
@@ -37,6 +24,11 @@ export function buildSortImportsOptions(): {
   order: 'asc'
   type: 'natural'
 } {
+  /*
+   * A fresh object per call, nested bundles included, because one mutation of a shared literal
+   * would follow into every `maninak()` result. The return annotation keeps the scalars
+   * literal and each bundle a tuple, where inference widens them past the rule's signature.
+   */
   return {
     internalPattern: ['^@/', '^~/'],
     groups: [
@@ -102,9 +94,8 @@ function findGroupIndex(groups: readonly ImportGroup[], target: string): number 
  * Builds the block that re-declares `perfectionist/sort-imports` with extra custom groups
  * spliced into the preset's ordering.
  *
- * Throws when a group names an `after`/`before` target that no preset group carries, because
- * the alternative is appending it somewhere arbitrary and leaving the consumer to wonder why
- * their ordering never took effect.
+ * Throws when a group's name collides with a preset group, or its `after`/`before` target
+ * names no preset group.
  *
  * @param options Custom groups and their placement. See {@link SortImportsOptions}.
  * @param scriptGlobs The script files to sort imports in, from `buildScriptGlobs`.
@@ -115,8 +106,7 @@ export function buildSortImportsBlock(
 ): TypedFlatConfigItem {
   const { customGroups = [], internalPattern } = options
   const base = buildSortImportsOptions()
-  // Spliced into below rather than copied: `base` is this call's own object, so mutating its
-  // groups touches nothing else.
+  // `base` is this call's own object, so splicing into its groups touches nothing else
   const { groups } = base
   const passthrough: Record<string, unknown>[] = []
 
@@ -142,7 +132,7 @@ export function buildSortImportsBlock(
       }
       groups.splice(after !== undefined ? index + 1 : index, 0, group.groupName)
     } else {
-      // No placement given: just before `unknown`, which is the catch-all and must stay last.
+      // With no placement the group goes just before `unknown`, the catch-all that stays last
       const fallback = findGroupIndex(groups, 'unknown')
       groups.splice(fallback === -1 ? groups.length : fallback, 0, group.groupName)
     }
@@ -156,9 +146,8 @@ export function buildSortImportsBlock(
     ...(passthrough.length ? { customGroups: passthrough } : {}),
   }
 
-  // Cast at the boundary: a custom group's fields are handed to the plugin verbatim, so they
-  // are typed `unknown` here by design and cannot match its generated option type field by
-  // field. The plugin validates them against its own schema at lint time.
+  // The rules are cast, because a custom group's fields reach the plugin verbatim, typed
+  // `unknown`, and cannot match its generated option type. The plugin validates them later.
   const sortImportsRules: Record<string, unknown> = {
     'perfectionist/sort-imports': [SORT_IMPORTS_SEVERITY, ruleOptions],
   }

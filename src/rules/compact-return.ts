@@ -2,20 +2,15 @@ import type { Rule } from 'eslint'
 import type { Node } from 'estree'
 
 /**
- * Owns the blank-line-before-`return` policy. This rule deliberately replaces the
- * `always(*, return)` entry of `padding-line-between-statements`: the two cannot coexist
- * because they disagree on the compact case below, and two fixers fighting over the same line
- * never converge. Keeping the whole policy in one rule guarantees a single fixed point.
- *
- * Policy, applied to a `return` that has a preceding sibling statement in the same block:
+ * Owns the blank-line-before-`return` policy, applied to a `return` that has a preceding
+ * sibling statement in the same block:
  * - Compact body (the block holds exactly two statements and both are single-line): the
- *   `return` MUST NOT have a blank line before it. A blank in a two-line body is pure noise.
- * - Any other body: the `return` MUST have exactly one blank line before it, matching the
- *   long-standing `always(*, return)` behavior.
+ *   `return` MUST NOT have a blank line before it.
+ * - Any other body: the `return` MUST have exactly one blank line before it.
  *
- * A `return` that is the first statement in its block is left untouched (nothing to separate).
- * The fix only ever adds or removes blank lines: any comment in the gap, whether trailing the
- * previous statement's line or standing on its own line, is always preserved.
+ * The fix only ever adds or removes blank lines, and preserves any comment in the gap.
+ * `padding-line-between-statements` must not also set `always(*, return)`, because the two
+ * fixers disagree on the compact case and never converge.
  */
 const compactReturn: Rule.RuleModule = {
   meta: {
@@ -33,7 +28,7 @@ const compactReturn: Rule.RuleModule = {
   create(context) {
     const src = context.sourceCode
 
-    /** True when `node` begins and ends on the same source line. */
+    /** Whether `node` begins and ends on the same source line. */
     function isSingleLine(node: Node): boolean {
       return node.loc?.start.line === node.loc?.end.line
     }
@@ -84,7 +79,7 @@ const compactReturn: Rule.RuleModule = {
         return
       }
 
-      // Only handle returns that live directly in a statement list with siblings.
+      // Only handle returns that live directly in a statement list with siblings
       const body = getSiblingStatementsOf(parent)
       if (!body) {
         return
@@ -92,7 +87,7 @@ const compactReturn: Rule.RuleModule = {
 
       const index = body.indexOf(node)
       if (index <= 0) {
-        return // first statement, or not found: nothing to separate
+        return // first statement, or not found, so nothing to separate
       }
 
       const prev = body[index - 1] as Node
@@ -111,10 +106,9 @@ const compactReturn: Rule.RuleModule = {
           messageId: 'noBlankInCompact',
           fix(fixer) {
             const gap = src.getText().slice(prev.range![1], node.range![0])
-            // Drop only the blank (whitespace-only) lines in the gap. The first segment is
-            // whatever trails the previous statement on its line (e.g. a `// comment`), the
-            // last is the indentation before `return`; both are kept, as is any standalone
-            // comment line between them. A blanket collapse would delete those comments.
+            // Drop only the whitespace-only lines in the gap. The first segment (whatever
+            // trails the previous statement, e.g. a `// comment`), the last (the indentation
+            // before `return`) and any standalone comment line between them are kept.
             const segments = gap.split('\n')
             const kept = segments.filter(
               (segment, i) =>
@@ -134,14 +128,9 @@ const compactReturn: Rule.RuleModule = {
           messageId: 'blankRequired',
           fix(fixer) {
             /*
-             * Anchor the blank on the token or comment immediately before `return`, not on the
-             * previous statement node. That keeps a comment TRAILING the previous statement
-             * attached to it, and lands the blank before `return` rather than between the
-             * statement and its own trailing comment.
-             *
-             * A comment that begins its own line is the opposite case: it documents the
-             * `return` below it, so the blank has to go above the comment. Anchoring on it
-             * split the pair and left the comment reading as a note on the statement above.
+             * Anchor the blank on the token or comment immediately before `return`, so a
+             * comment TRAILING the previous statement stays attached to it. A comment on its
+             * own line documents the `return` below it, so the blank goes above that comment.
              */
             let before = src.getTokenBefore(node, { includeComments: true })
             while (before && isOwnLineComment(before)) {

@@ -36,7 +36,7 @@ export type { ManinakExtraOptions, ManinakOptions } from './options.js'
  * @param options Same shape as antfu's options, extended with maninak-specific knobs (see
  *   {@link ManinakExtraOptions}). Common antfu keys: `typescript`, `vue`, `react`, `svelte`,
  *   `stylistic`, `ignores`. Maninak's defaults (e.g. `stylistic: false`, rule overrides)
- *   deep-merge with what you pass; your values win on conflict.
+ *   deep-merge with what you pass, and your values win on conflict.
  * @param userConfigs Additional flat-config items appended after maninak's
  *   blocks, so they override everything that came before.
  *
@@ -107,9 +107,8 @@ export async function maninak(
     ...antfuOptions
   } = options
   /*
-   * Whether the consumer asked for SFC type-awareness by name, as opposed to getting it by
-   * default. The two fail differently on purpose: an option someone set should fail loudly
-   * when it cannot be honoured, and one they never mentioned should never fail their lint.
+   * Whether the consumer set `vueTypeAware: true` by name, which turns a tsconfig that misses
+   * SFCs from a warning into a hard error.
    */
   const vueTypeAwareRequested = options.vueTypeAware === true
   // Nuxt projects usually declare `nuxt` alone, so it counts as Vue
@@ -127,10 +126,9 @@ export async function maninak(
       ? []
       : buildFilenameCaseBlocks(filenameCase === true ? {} : filenameCase, vueEnabled)
   /*
-   * Serial on purpose. These four are independent and `Promise.all` looks like the obvious
-   * win, but the cost is module EVALUATION, which node does synchronously once a specifier
-   * resolves, so nothing overlaps: measured on a Vue + Tailwind + CSS fixture, parallel came
-   * out at 885-1167ms against 895-911ms serial. Do not re-chase this without a new axis.
+   * Serial on purpose. The cost is module EVALUATION, which node runs synchronously once a
+   * specifier resolves, so `Promise.all` overlaps nothing. Measured on a Vue + Tailwind + CSS
+   * fixture, parallel came out at 885-1167ms against 895-911ms serial.
    */
   const tailwindBlocks = await resolveTailwindBlocks(tailwind, scriptGlobs)
   const cssBlocks = await resolveCssBlocks(css)
@@ -155,10 +153,9 @@ export async function maninak(
   )
   const tsconfigPaths = resolveTsconfigPaths(antfuOptions.typescript)
   /*
-   * Vue support has to be on for any of this to mean anything: without it antfu builds no
-   * `.vue` block, so there is nothing to make type-aware. Gating here rather than letting
-   * `giveVueBlockATypeScriptProject` throw keeps a repo that has no Vue at all from having
-   * its whole lint fail over an option that is merely inapplicable to it.
+   * Without Vue support antfu builds no `.vue` block, so the option is inapplicable and this
+   * only warns. `typeAwarePaths` below requires `vueEnabled`, which keeps
+   * `giveVueBlockATypeScriptProject` from throwing.
    */
   if (vueTypeAwareRequested && !vueEnabled) {
     console.warn(
@@ -169,8 +166,7 @@ export async function maninak(
   }
   /*
    * The tsconfigs SFC type-awareness would run against, or `undefined` when a precondition
-   * rules it out. Carrying the paths rather than a boolean keeps them narrowed at the two
-   * later uses, which a reassignable flag cannot do.
+   * rules it out. Carrying the paths themselves keeps them narrowed at their later uses.
    */
   const typeAwarePaths =
     vueTypeAware && vueEnabled && tsconfigPaths !== undefined ? tsconfigPaths : undefined
@@ -192,7 +188,7 @@ export async function maninak(
     ? {
         typescript: {
           tsconfigPath: tsconfigPaths[0],
-          // antfu's default omits `.vue`, so the type-aware rules block never matches an SFC.
+          // antfu's default omits `.vue`, so the type-aware rules block never matches an SFC
           ...(typeAwareVue ? { filesTypeAware: [GLOB_TS, GLOB_TSX, GLOB_VUE] } : {}),
         },
       }
@@ -218,7 +214,7 @@ export async function maninak(
     keepJavascriptBlocksOffCss(configs)
   }
 
-  // Runs before the legacy switch below so both passes agree on which project mode is active.
+  // Runs before the legacy switch below so both passes agree on which project mode is active
   if (typeAwareVue && typeAwarePaths !== undefined) {
     giveVueBlockATypeScriptProject(configs, typeAwarePaths[0]!)
   }

@@ -1,7 +1,4 @@
-/*
- * Type-aware linting: which tsconfig drives it, whether that tsconfig reaches `.vue` files,
- * and the surgery on antfu's blocks that follows from both answers.
- */
+/* The tsconfig behind type-aware linting, its reach into `.vue`, and the antfu block fixes. */
 
 import type { OptionsTypescript, TypedFlatConfigItem } from '@antfu/eslint-config'
 import path from 'node:path'
@@ -10,8 +7,8 @@ import { hasConsumerTsconfig, isInConsumerDeps } from '../utils.js'
 
 /**
  * The `typescript` option, widened from antfu's so `tsconfigPath` may name several tsconfigs.
- * antfu accepts one string because it feeds it into `projectService.defaultProject`; an array
- * is what {@link switchToLegacyProjectMode} exists to honour.
+ * antfu accepts one string because it feeds it into `projectService.defaultProject`, and an
+ * array is what {@link switchToLegacyProjectMode} exists to honour.
  */
 export type TypescriptOption =
   boolean | (Omit<OptionsTypescript, 'tsconfigPath'> & { tsconfigPath?: string | string[] })
@@ -21,11 +18,10 @@ export type TypescriptOption =
  * type-aware linting should stay off.
  *
  * Resolution order:
- * 1. If the consumer set `typescript: false`, return undefined (TS is being disabled
- * outright).
- * 2. If the consumer set `typescript.tsconfigPath` (string or string[]), use that.
- * 3. Otherwise auto-detect: a `tsconfig.json` at cwd plus `typescript` in the consumer's
- *    deps activates type-aware linting silently.
+ * 1. `typescript: false` returns `undefined`.
+ * 2. An explicit `typescript.tsconfigPath` (string or string[]) is used as given.
+ * 3. Otherwise a `tsconfig.json` at cwd plus `typescript` in the consumer's deps activates
+ *    type-aware linting silently.
  */
 export function resolveTsconfigPaths(
   typescriptOption: TypescriptOption | undefined,
@@ -50,10 +46,9 @@ export function resolveTsconfigPaths(
 }
 
 /**
- * antfu v9 forwards `tsconfigPath` straight into `projectService.defaultProject`, which only
- * accepts a single string. When the consumer wants multiple non-standard-named tsconfigs,
- * we swap the type-aware parser blocks over to legacy `parserOptions.project`, which natively
- * accepts an array. Run in place after `antfu()` returns.
+ * Swaps the type-aware parser blocks in `configs` over to legacy `parserOptions.project`, in
+ * place, so they carry every tsconfig. antfu forwards `tsconfigPath` into
+ * `projectService.defaultProject`, which accepts a single string.
  */
 export function switchToLegacyProjectMode(
   configs: TypedFlatConfigItem[],
@@ -69,26 +64,23 @@ export function switchToLegacyProjectMode(
   }
 }
 
-/**
- * Why type-aware linting cannot reach this project's SFCs, worded for the consumer, or
- * `undefined` when it can. The caller decides whether that is fatal.
- *
- * A tsconfig whose `include` misses SFCs does not disable type-aware linting for them, it
- * makes every one report `was not found by the project service` as a parse error, so a
- * 138-SFC app answers with 138 opaque failures and no hint of the cause. Nuxt's generated
- * `.nuxt/tsconfig.json` covers `.vue`; a hand-rolled one frequently does not.
- *
- * Resolution goes through TypeScript itself, with the same `.vue` extension registration
- * typescript-eslint uses, because `include` entries name directories as often as globs and
- * pattern-matching them by hand gets the answer wrong either way. Reports nothing when the
- * project has no SFCs at all, where the option is merely redundant rather than misconfigured.
- */
 /** The tsconfigs being judged, worded for a message that may name one or several. */
 function describePaths(tsconfigPaths: string[]): string {
   const quoted = tsconfigPaths.map((tsconfigPath) => `"${tsconfigPath}"`)
   return quoted.length === 1 ? quoted[0]! : `none of ${quoted.join(', ')}`
 }
 
+/**
+ * Why type-aware linting cannot reach this project's SFCs, worded for the consumer, or
+ * `undefined` when it can.
+ *
+ * A tsconfig whose `include` misses SFCs makes each one fail to parse with "was not found by
+ * the project service", and no hint of the cause. Nuxt's generated `.nuxt/tsconfig.json`
+ * covers `.vue`, and a hand-rolled one frequently does not.
+ *
+ * Also returns `undefined` when the project has no SFCs, when a tsconfig cannot be read, and,
+ * after a warning, when `typescript` cannot be imported.
+ */
 export async function findVueTypeAwareProblem(
   tsconfigPaths: string[],
 ): Promise<string | undefined> {
@@ -105,26 +97,26 @@ export async function findVueTypeAwareProblem(
 
     return undefined
   }
-  // Re-bound as a const so the narrowed module type survives into the closure below; a `let`
-  // widens back to `any` there.
+  // Re-bound as a const so the narrowed module type survives into the closure below, where a
+  // `let` widens back to `any`
   const typescript = loaded
 
   /*
    * ANY of the resolved tsconfigs covering `.vue` is enough, because a multi-config consumer
-   * gets every one of them handed to the parser by {@link switchToLegacyProjectMode}. Judging
-   * only the first wrongly failed a setup whose SFCs are covered by a later one.
+   * gets every one of them handed to the parser by {@link switchToLegacyProjectMode}.
    */
   for (const tsconfigPath of tsconfigPaths) {
     const absolute = path.resolve(process.cwd(), tsconfigPath)
-    // Wrapped rather than passed bare: `sys.readFile` is a method, and handing it over
-    // unbound would strip its `this`.
+    // The arrow keeps `this`, which `sys.readFile` would lose if passed bare as a method
     const configFile = typescript.readConfigFile(absolute, (file) =>
       typescript.sys.readFile(file),
     )
     if (configFile.error) {
-      return undefined // Let ESLint report an unreadable tsconfig in its own words.
+      return undefined // Let ESLint report an unreadable tsconfig in its own words
     }
 
+    // TypeScript itself resolves `include`, with typescript-eslint's `.vue` registration,
+    // because its entries name directories as often as globs
     const parsed = typescript.parseJsonConfigFileContent(
       configFile.config,
       typescript.sys,
@@ -146,7 +138,7 @@ export async function findVueTypeAwareProblem(
   }
 
   // Only now is a filesystem sweep worth its cost, and only to tell "misconfigured" apart
-  // from "no SFCs yet".
+  // from "no SFCs yet"
   const sfcs = await glob(['**/*.vue'], {
     cwd: process.cwd(),
     ignore: ['**/node_modules/**', '**/dist/**', '**/.nuxt/**', '**/.output/**'],
@@ -167,18 +159,11 @@ export async function findVueTypeAwareProblem(
 const ANTFU_VUE_BLOCK_NAME = 'antfu/vue/rules'
 
 /**
- * Points the Vue block's inner TypeScript parser at the consumer's tsconfig.
+ * Points the Vue block's inner TypeScript parser at the consumer's tsconfig, in the shape
+ * antfu builds for its own type-aware parser so both resolve the same program.
  *
- * antfu configures that block with `vue-eslint-parser` wrapping `@typescript-eslint/parser`
- * and `extraFileExtensions: ['.vue']`, but sets neither `projectService` nor `project`.
- * Without
- * one, matching an SFC to a type-aware rule only makes typescript-eslint bail with "you have
- * used a rule which requires type information, but don't have parserOptions set to generate
- * type information for this file". Mirrors the shape antfu builds for its own type-aware
- * parser so both resolve the same program.
- *
- * Throws when the block is missing: the caller asked for type-aware SFCs, and silently not
- * delivering them is the very failure this option exists to end.
+ * Throws when the block is missing, on the default path too, because `.vue` files would
+ * otherwise skip every type-aware rule silently.
  */
 export function giveVueBlockATypeScriptProject(
   configs: TypedFlatConfigItem[],
@@ -197,6 +182,8 @@ export function giveVueBlockATypeScriptProject(
     )
   }
 
+  // antfu sets neither `projectService` nor `project` here, so without this typescript-eslint
+  // bails on every type-aware rule an SFC matches ("you have used a rule which requires...")
   parserOptions['projectService'] = {
     allowDefaultProject: ['./*.js'],
     defaultProject: tsconfigPath,

@@ -7,18 +7,17 @@ const DEFAULT_MAX_COLUMNS = 95
  * Enforces that no physical line of a JSDoc block comment (a `/**` block) runs past the column
  * limit, wrapping overflowing prose onto continuation lines that keep the same `* ` prefix.
  *
- * The fixer reflows the PARAGRAPH the over-long line opens, not the line alone: it pulls in
- * the plain-prose lines that follow and repacks the run. Wrapping a line by itself pushes its
- * overflow onto a line of its own, and since the words below never move up, the result is an
- * orphan of a word or two sitting under a full line, which reads worse than the long line did.
+ * The fixer reflows the PARAGRAPH the over-long line opens, pulling in the plain-prose lines
+ * that follow and repacking the run, so the overflow flows into the words below and is never
+ * stranded alone above them.
  * A run stops at anything that starts something new (a blank line, a `@tag`, a bullet, a
  * quote, a heading, a hanging-indented continuation, a fence), so only prose that was already
  * one paragraph is ever joined. It never reorders or rewrites words.
  *
  * It leaves untouched, and does not report, any line it cannot wrap safely:
- * - fenced code blocks and `@example` bodies, where reflowing would corrupt the code;
- * - lines with an inline `{@tag ...}`, a markdown table (a `|`), or the closing `*\/` on them;
- * - lines whose single longest word cannot itself fit, e.g. a long URL: no break would help.
+ * - fenced code blocks and `@example` bodies, where reflowing would corrupt the code
+ * - lines with an inline `{@tag ...}`, a markdown table (a `|`), or the closing `*\/` on them
+ * - lines whose single longest word cannot itself fit, e.g. a long URL
  *
  * The limit is the first option's `maxColumns` (default 95), like prettier's `printWidth`.
  */
@@ -104,9 +103,9 @@ const jsdocMaxLen: Rule.RuleModule = {
     }
 
     /**
-     * A single-line `/** ... *\/` doc comment that overflows: rewrite it as a multiline block
-     * whose body is the wrapped description. Skipped for trailing comments (code precedes them
-     * on the line) and content that is unsafe to wrap or holds an unbreakable word.
+     * Rewrites an overflowing single-line `/** ... *\/` doc comment as a multiline block whose
+     * body is the wrapped description. Skips trailing comments (code precedes them on the
+     * line) and content that is unsafe to wrap or holds an unbreakable word.
      */
     function checkSingleLine(comment: Comment): void {
       const line = comment.loc?.start.line ?? 0
@@ -115,8 +114,8 @@ const jsdocMaxLen: Rule.RuleModule = {
       if (lineText === undefined || lineText.length <= max) {
         return
       }
-      // Only rewrite a comment that starts its own line; injecting breaks into a code line is
-      // both surprising and needless.
+      // Only rewrite a comment that starts its own line, since injecting breaks into a code
+      // line is both surprising and needless
       const indent = lineText.slice(0, column)
       if (indent.trim() !== '') {
         return
@@ -139,7 +138,7 @@ const jsdocMaxLen: Rule.RuleModule = {
 
       const body = wrapped.map((chunk) => `${prefix}${chunk}`).join(nl)
       // The range starts at `/**`, past the existing indent, so re-emitting it here would
-      // indent the opening line twice.
+      // indent the opening line twice
       const replacement = `/**${nl}${body}${nl}${indent} */`
 
       context.report({
@@ -151,10 +150,10 @@ const jsdocMaxLen: Rule.RuleModule = {
     }
 
     /**
-     * True when `content` continues the paragraph above rather than starting something new, so
-     * an over-long line above may reflow into it. Anything that carries its own structure (a
-     * tag, a bullet, an ordered marker, a quote, a heading, a fence, a hanging indent, the
-     * closing marker) starts a new run and is never absorbed into the one before it.
+     * Whether `content` continues the paragraph above, so an over-long line above may reflow
+     * into it. Anything that carries its own structure (a tag, a bullet, an ordered marker, a
+     * quote, a heading, a fence, a hanging indent, the closing marker) starts a new run and is
+     * never absorbed into the one before it.
      */
     function isPlainContinuation(content: string): boolean {
       const trimmed = content.trim()
@@ -171,9 +170,9 @@ const jsdocMaxLen: Rule.RuleModule = {
     }
 
     /**
-     * True when some word in `content` cannot fit the budget even on a line of its own, e.g. a
-     * long URL. Absorbing such a line would poison the whole run: {@link wrapContent} gives up
-     * on the lot, and lines that could have wrapped would silently stop wrapping.
+     * Whether some word in `content` cannot fit the budget even on a line of its own, e.g. a
+     * long URL. Absorbing such a line would poison the whole run, because {@link wrapContent}
+     * gives up on the lot, and lines that could have wrapped would silently stop wrapping.
      */
     function hasUnbreakableWord(content: string, prefix: string): boolean {
       return content
@@ -183,7 +182,7 @@ const jsdocMaxLen: Rule.RuleModule = {
     }
 
     /**
-     * A multiline block: reflow each paragraph that opens with an overflowing ` * ` line.
+     * Reflows each paragraph of a multiline block whose opening ` * ` line overflows.
      * Tracks fenced-code and `@example` regions so their bodies are never reflowed.
      */
     function checkMultiLine(comment: Comment): void {
@@ -200,7 +199,7 @@ const jsdocMaxLen: Rule.RuleModule = {
 
         const parsed = lineText.match(/^(\s*\*\s?)(.*)$/)
         if (!parsed) {
-          continue // the opener `/**` line, or a non-standard line: nothing to wrap
+          continue // the opener `/**` line, or a non-standard line, so nothing to wrap
         }
         const trimmed = (parsed[2] ?? '').trim()
 
@@ -217,7 +216,7 @@ const jsdocMaxLen: Rule.RuleModule = {
         }
         if (insideExample) {
           if (/^@\w/.test(trimmed)) {
-            insideExample = false // a new tag ends the example body; fall through to wrap it
+            insideExample = false // a new tag ends the example body, so wrap it below
           } else {
             continue
           }
@@ -234,8 +233,8 @@ const jsdocMaxLen: Rule.RuleModule = {
 
         const prefix = `${(parsed[1] ?? '').replace(/\s+$/, '')} `
 
-        // Absorb the rest of the paragraph, so the overflow reflows into the words below
-        // instead of being stranded on a line of its own.
+        // Absorb the rest of the paragraph, so the overflow reflows into the words below and
+        // is never stranded on a line of its own
         let last = ln
         let content = trimmed
         while (last < endLine) {
@@ -260,7 +259,7 @@ const jsdocMaxLen: Rule.RuleModule = {
 
         const wrapped = wrapContent(content, prefix)
         if (!wrapped || wrapped.length === 0) {
-          continue // a single word too long to break: no line break helps, so leave it
+          continue // a single word too long to break, which no line break helps
         }
 
         const lastText = src.lines[last - 1] ?? ''
@@ -281,7 +280,7 @@ const jsdocMaxLen: Rule.RuleModule = {
           fix: (fixer) => fixer.replaceTextRange([from, to], replacement),
         })
 
-        ln = last // the whole run is handled; the loop's own step moves past it
+        ln = last // the whole run is handled, and the loop's own step moves past it
       }
     }
 

@@ -7,14 +7,13 @@ const SEVERITY = { 0: 'off', 1: 'warn', 2: 'error' } as const
 const eslintCache = new Map<string, Promise<ESLint>>()
 
 /**
- * Returns an ESLint instance configured with maninak(`options`), memoized by a deterministic
- * key derived from `process.cwd()` and `options`. Building antfu's flat config and loading the
- * plugin tree dominates per-call cost; without this cache every test pays it. The cwd is part
- * of the key because maninak's framework auto-detection reads `process.cwd()/package.json` at
- * config-build time, so two tests under different cwds need different ESLint instances.
+ * Returns an ESLint instance configured with maninak(`options`), memoized by `process.cwd()`
+ * and `options`, since building the config and loading the plugin tree dominates per-call
+ * cost. The cwd is part of the key because framework auto-detection reads
+ * `process.cwd()/package.json` at config-build time.
  */
 async function getEslint(options: Parameters<typeof maninak>[0] = {}): Promise<ESLint> {
-  // `undefined` values are spelled out, since `{ vue: undefined }` must not share `{}`'s instance
+  // `undefined` is spelled out, since `{ vue: undefined }` must not share `{}`'s instance
   const optionsKey = JSON.stringify(options ?? {}, (_key, value: unknown) =>
     value === undefined ? '__undefined__' : value,
   )
@@ -39,13 +38,8 @@ async function getEslint(options: Parameters<typeof maninak>[0] = {}): Promise<E
 /**
  * Resolves the effective rule entry ESLint would apply for `filePath` under maninak's config.
  *
- * Returns a tuple `[severity, ...options]` where `severity` is `'off' | 'warn' | 'error'`.
- * ESLint represents severities internally as numbers (0/1/2); we normalize to strings so
- * assertions read naturally and stay stable across ESLint internals.
- *
- * Returns `undefined` if the rule has no entry for that file. Use this to lock in which rules
- * survive antfu's defaults plus our overrides. A future antfu/plugin bump that silently shifts
- * a rule between buckets, strips its severity, or renames it will fail loudly.
+ * Returns a tuple `[severity, ...options]`, with ESLint's numeric severity (0/1/2) normalized
+ * to `'off' | 'warn' | 'error'`, or `undefined` if the rule has no entry for that file.
  */
 export async function resolveRule(
   filePath: string,
@@ -72,10 +66,8 @@ export interface LintResult {
 }
 
 /**
- * Lints a fixture file on disk under maninak(`options`) and returns the raw results. Use this
- * for behavioural tests: feed a fixture that contains a known violation, assert which rule
- * fires (or doesn't). Tests can also assert the absence of a rule to lock in that an
- * intentionally-disabled rule (e.g. `ts/no-floating-promises`) stays off.
+ * Lints a fixture file on disk under maninak(`options`) and returns the raw results, for
+ * asserting which rules fire, or stay off, on a fixture.
  */
 export async function lint(
   fixturePath: string,
@@ -96,10 +88,9 @@ export async function lint(
 
 /**
  * Lints `fixturePath` under maninak(`options`) with autofix enabled and returns the fixed
- * source (or the original text when nothing was fixed). Use this for the few rules whose
- * maninak-specific choice lives in the *fix output* rather than in whether the rule fires,
- * e.g. `ts/consistent-type-imports` with `fixStyle: 'inline-type-imports'`. Kept separate from
- * the memoized {@link lint} path because fixing needs its own `fix: true` ESLint instance.
+ * source (or the original text when nothing was fixed), for rules whose maninak-specific
+ * choice lives in the *fix output*, e.g. the inline fix style of `ts/consistent-type-imports`.
+ * It builds its own `fix: true` ESLint instance, apart from the one {@link lint} caches.
  */
 export async function lintAndFix(
   fixturePath: string,
@@ -115,7 +106,7 @@ export async function lintAndFix(
 
 /**
  * Like {@link lintAndFix}, but applies only `ruleId`'s own fixes. Use it to assert what a rule
- * actually produces: under the full fixer, prettier reformats whatever the rule emitted, so a
+ * actually produces. Under the full fixer, prettier reformats whatever the rule emitted, so a
  * rule that indents its output wrongly still ends up looking right and the test proves
  * nothing.
  */
