@@ -2,14 +2,7 @@ import type antfu from '@antfu/eslint-config'
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import type { Rule } from 'eslint'
 import type { Config as PrettierConfig } from 'prettier'
-import {
-  GLOB_CSS,
-  GLOB_SRC,
-  GLOB_SVELTE,
-  GLOB_TESTS,
-  GLOB_TOML,
-  GLOB_VUE,
-} from '@antfu/eslint-config'
+import { GLOB_CSS, GLOB_SVELTE, GLOB_TESTS, GLOB_TOML, GLOB_VUE } from '@antfu/eslint-config'
 import pluginStylistic from '@stylistic/eslint-plugin'
 import configPrettier from 'eslint-config-prettier'
 import pluginJasmine from 'eslint-plugin-jasmine'
@@ -117,33 +110,34 @@ function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
  * items appended after antfu has run.
  *
  * Exported as a function (not a static array) so that gates which depend on the consumer's
- * environment, like `isInConsumerDeps('vue')` and `isInConsumerDeps('tailwindcss')`, evaluate
+ * environment, like `isInConsumerDeps('tailwindcss')` and the consumer's Vue version, evaluate
  * lazily on every `maninak()` call. A static array would freeze those gates at module-load
  * time, which works fine in real consumer setups but breaks tests that run multiple specs
  * under different cwds.
  */
 export default async function buildPreset({
   prettierOverrides = {},
-  svelteEnabled,
+  vueEnabled,
+  scriptGlobs,
 }: {
   prettierOverrides?: PrettierConfig
-  svelteEnabled: boolean
+  vueEnabled: boolean
+  /** The script files to lint, from `buildScriptGlobs`. */
+  scriptGlobs: string[]
 }): Promise<[NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]> {
   const resolvedVueVersion = getConsumerVueVersion()
   const prettierOptions = mergePrettierOptions(prettierOverrides)
   const printWidth = prettierOptions.printWidth!
-  // Nuxt projects usually declare `nuxt` alone, so it counts as Vue, as it does in the factory
-  const hasVue = isInConsumerDeps('vue') || isInConsumerDeps('nuxt')
   /*
-   * Loaded only for a consumer that has Vue, because these two cost ~290ms to import and a
+   * Loaded only where Vue support is on, because these two cost ~290ms to import and a
    * repo without Vue never gets the blocks below that use them. Each unwrap mirrors exactly
    * what the static default import it replaced produced, so the blocks are unchanged.
    */
-  const pluginVueScopedCss = hasVue
+  const pluginVueScopedCss = vueEnabled
     ? interopDefault(await import('eslint-plugin-vue-scoped-css'))
     : undefined
   // eslint-disable-next-line ts/no-unsafe-assignment
-  const pluginPrettierVue = hasVue
+  const pluginPrettierVue = vueEnabled
     ? restoreGetSourceCode(
         interopDefault(interopDefault(await import('eslint-plugin-prettier-vue'))),
       )
@@ -284,10 +278,9 @@ export default async function buildPreset({
        * and markdown files the base preset lints, where `spaced-comment` read a TOML `#` line
        * as an unbalanced block comment and demanded a space before a block-comment terminator
        * on every Cargo manifest. Markdown code fences keep these rules: they lint as virtual
-       * files whose names end in a real JS/TS extension. `.svelte` is matched only where the
-       * factory turns on antfu's Svelte support, since nothing else can parse it.
+       * files whose names end in a real JS/TS extension.
        */
-      files: [GLOB_SRC, GLOB_VUE, ...(svelteEnabled ? [GLOB_SVELTE] : [])],
+      files: scriptGlobs,
       plugins: {
         // antfu with `stylistic: false` does not register the @stylistic plugin, but
         // we still need it for `style/member-delimiter-style` further below.
@@ -574,7 +567,7 @@ export default async function buildPreset({
      * Rules for Vue single-file components
      * ========================================================================================
      */
-    ...(hasVue
+    ...(vueEnabled
       ? ([
           ...(pluginVueScopedCss!.configs.recommended as TypedFlatConfigItem[]),
           {
@@ -591,7 +584,7 @@ export default async function buildPreset({
           },
         ] satisfies TypedFlatConfigItem[])
       : []),
-    ...(hasVue
+    ...(vueEnabled
       ? ([
           {
             name: 'maninak/prettier-vue',

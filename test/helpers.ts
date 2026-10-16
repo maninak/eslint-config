@@ -14,7 +14,11 @@ const eslintCache = new Map<string, Promise<ESLint>>()
  * config-build time, so two tests under different cwds need different ESLint instances.
  */
 async function getEslint(options: Parameters<typeof maninak>[0] = {}): Promise<ESLint> {
-  const key = `${process.cwd()}::${JSON.stringify(options ?? {})}`
+  // `undefined` values are spelled out, since `{ vue: undefined }` must not share `{}`'s instance
+  const optionsKey = JSON.stringify(options ?? {}, (_key, value: unknown) =>
+    value === undefined ? '__undefined__' : value,
+  )
+  const key = `${process.cwd()}::${optionsKey}`
   let pending = eslintCache.get(key)
   if (!pending) {
     pending = (async () => {

@@ -2046,12 +2046,43 @@ describe('a Nuxt consumer gets a usable config despite duplicate plugin registra
   })
 })
 
-describe('a .svelte file is left alone where Svelte is not a dependency', () => {
-  // Without Svelte support no parser understands `.svelte`, so matching it is a parse error
-  it('produces no parsing error', async () => {
-    const results = await lint('test/fixtures/stray.svelte')
+describe('a framework file is left alone where that framework is off', () => {
+  // Without the framework's parser, any block matching the file makes it a parse error
+  it.each([
+    ['stray.svelte', {}],
+    ['stray.svelte', { sortImports: {} }],
+    ['stray.vue', {}],
+    ['stray.vue', { sortImports: {} }],
+  ] as const)('%s with %o produces no parsing error', async (file, options) => {
+    const results = await lint(`test/fixtures/${file}`, options)
 
     expect(results.filter((result) => result.message.includes('Parsing error'))).toEqual([])
+  })
+
+  it.each([
+    ['passing `vue: false`', { vue: false }],
+    ['passing `vue: undefined`', { vue: undefined }],
+  ] as const)('a Vue project %s loads its config', async (_, options) => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('Component.vue', options),
+    )
+
+    const failures = results.filter(
+      (result) => result.ruleId === null && !result.message.startsWith('File ignored'),
+    )
+
+    expect(failures).toEqual([])
+  })
+
+  it('a Nuxt project passing `vue: false` gets no Vue rules', async () => {
+    const severity = await callAtDir(
+      'test/fixtures/nuxt-only',
+      async () =>
+        await resolveRule('Page.vue', 'vue/multi-word-component-names', { vue: false }),
+    )
+
+    expect(severity).toBeUndefined()
   })
 })
 

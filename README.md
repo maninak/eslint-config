@@ -361,7 +361,7 @@ On by default, wherever the three preconditions below hold. Without it the rules
 
 Three preconditions have to hold, each detected rather than assumed:
 
-- **Vue support must be on**, which happens automatically when `vue` or `nuxt` is a dependency.
+- **Vue support must be on**, which happens automatically when `vue` or `nuxt` is a dependency, or when `vue: true` or a `vue` options object is passed.
 - **Type-aware linting must already be active**, meaning a resolved `tsconfig.json` (see [Multiple tsconfig files](#multiple-tsconfig-files)). A repo that never opted into type-aware linting is left exactly as it was.
 - **That tsconfig's `include` must cover `.vue` files.** Nuxt's generated `.nuxt/tsconfig.json` does; a hand-rolled one often does not.
 

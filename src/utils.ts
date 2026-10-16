@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { GLOB_SRC, GLOB_SVELTE, GLOB_VUE } from '@antfu/eslint-config'
 import { globSync } from 'tinyglobby'
 import { parse as parseYaml } from 'yaml'
 
@@ -280,4 +281,19 @@ export function findInstalledPackage(name: string, startDir: string): string | u
 export function interopDefault<T>(module: T): T extends { default: infer D } ? D : T {
   const wrapper = module as { default?: unknown } | null | undefined
   return (wrapper?.default ?? module) as T extends { default: infer D } ? D : T
+}
+
+/**
+ * The globs of the script files the preset lints: `.vue` and `.svelte` only where that
+ * framework's support is on.
+ *
+ * A block matching `.vue` or `.svelte` without the framework's parser registered makes ESLint
+ * lint the file with the JavaScript parser, which fails on the first line of markup.
+ */
+export function buildScriptGlobs(frameworks: { vue: boolean; svelte: boolean }): string[] {
+  return [
+    GLOB_SRC,
+    ...(frameworks.vue ? [GLOB_VUE] : []),
+    ...(frameworks.svelte ? [GLOB_SVELTE] : []),
+  ]
 }

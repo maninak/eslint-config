@@ -2,7 +2,6 @@
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { GLOB_VUE } from '@antfu/eslint-config'
-import { isInConsumerDeps } from '../utils.js'
 
 /** Casing conventions `unicorn/filename-case` can enforce. */
 
@@ -31,8 +30,8 @@ export interface FilenameCaseOptions {
 
 /*
  * Paths whose FILENAME is load-bearing under Vue/Nuxt file-based conventions: renaming one
- * changes a route or URL, or stops the framework finding the file at all. Applied only when
- * `vue` or `nuxt` is a consumer dependency, so a plain TS repo keeps the check everywhere.
+ * changes a route or URL, or stops the framework finding the file at all. Applied only where
+ * Vue support is on, so a plain TS repo keeps the check everywhere.
  *
  * The last glob covers dynamic route segments (`[id].vue`, `[...slug].vue`); its backslash
  * escapes minimatch's character-class syntax so the bracket is matched literally.
@@ -59,16 +58,15 @@ const GLOB_FILENAME_CASE_TS = '**/*.{ts,mts,cts,js,mjs,cjs}'
  *
  * @param options Which casing per extension, and what to exempt. See
  *   {@link FilenameCaseOptions}.
+ * @param vueEnabled Whether Vue support is on, which adds the `.vue` block and the framework
+ *   exemptions.
  */
 export function buildFilenameCaseBlocks(
-  options: FilenameCaseOptions = {},
+  options: FilenameCaseOptions,
+  vueEnabled: boolean,
 ): TypedFlatConfigItem[] {
   const { ts = 'camelCase', vue = 'pascalCase', ignore = [], severity = 'error' } = options
-  const usesFileBasedConventions = isInConsumerDeps('vue') || isInConsumerDeps('nuxt')
-  const ignores = [
-    ...(usesFileBasedConventions ? FRAMEWORK_FILENAME_EXEMPTIONS : []),
-    ...ignore,
-  ]
+  const ignores = [...(vueEnabled ? FRAMEWORK_FILENAME_EXEMPTIONS : []), ...ignore]
 
   return [
     ...(ts
@@ -81,7 +79,7 @@ export function buildFilenameCaseBlocks(
           },
         ] satisfies TypedFlatConfigItem[])
       : []),
-    ...(vue
+    ...(vue && vueEnabled
       ? ([
           {
             name: 'maninak/filename-case/vue',

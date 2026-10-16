@@ -4,7 +4,6 @@
  */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
-import { GLOB_SRC, GLOB_SVELTE, GLOB_VUE } from '@antfu/eslint-config'
 
 /**
  * One entry in `perfectionist/sort-imports`'s `groups`: a group name, or a bundle of names
@@ -108,8 +107,12 @@ function findGroupIndex(groups: readonly ImportGroup[], target: string): number 
  * their ordering never took effect.
  *
  * @param options Custom groups and their placement. See {@link SortImportsOptions}.
+ * @param scriptGlobs The script files to sort imports in, from `buildScriptGlobs`.
  */
-export function buildSortImportsBlock(options: SortImportsOptions): TypedFlatConfigItem {
+export function buildSortImportsBlock(
+  options: SortImportsOptions,
+  scriptGlobs: string[],
+): TypedFlatConfigItem {
   const { customGroups = [], internalPattern } = options
   const base = buildSortImportsOptions()
   // Spliced into below rather than copied: `base` is this call's own object, so mutating its
@@ -162,7 +165,7 @@ export function buildSortImportsBlock(options: SortImportsOptions): TypedFlatCon
 
   return {
     name: 'maninak/sort-imports',
-    files: [GLOB_SRC, GLOB_VUE, GLOB_SVELTE],
+    files: scriptGlobs,
     rules: sortImportsRules as TypedFlatConfigItem['rules'],
   }
 }

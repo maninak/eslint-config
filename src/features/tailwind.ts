@@ -6,7 +6,6 @@
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
-import { GLOB_SRC, GLOB_SVELTE, GLOB_VUE } from '@antfu/eslint-config'
 import {
   findInstalledPackage,
   findProjectCssFiles,
@@ -330,10 +329,12 @@ export function findTailwindThemeProblem(theme: TailwindTheme): string | undefin
  *
  * @param options Where the project's Tailwind theme lives. See {@link TailwindOptions}.
  * @param install The Tailwind to lint against. See {@link resolveTailwindInstall}.
+ * @param scriptGlobs The script files to check class names in, from `buildScriptGlobs`.
  */
 async function buildTailwindBlocks(
   options: TailwindOptions,
   install: TailwindInstall,
+  scriptGlobs: string[],
 ): Promise<TypedFlatConfigItem[]> {
   const { entryPoint, tailwindConfig } = options
   if (!entryPoint && !tailwindConfig) {
@@ -376,7 +377,7 @@ async function buildTailwindBlocks(
    * the preset lints, TOML, JSON and YAML included. Those hold no class strings, and running
    * seven rules over their ASTs is at best wasted work on every lint.
    */
-  const files = [GLOB_SRC, GLOB_VUE, GLOB_SVELTE]
+  const files = scriptGlobs
 
   return [
     {
@@ -414,6 +415,7 @@ async function buildTailwindBlocks(
  */
 export async function resolveTailwindBlocks(
   option: false | TailwindOptions | undefined,
+  scriptGlobs: string[],
 ): Promise<TypedFlatConfigItem[]> {
   if (option === false) {
     return []
@@ -448,7 +450,7 @@ export async function resolveTailwindBlocks(
   if (theme) {
     const problem = findTailwindThemeProblem(theme)
     if (!problem) {
-      return await buildTailwindBlocks(theme, install)
+      return await buildTailwindBlocks(theme, install, scriptGlobs)
     }
     if (explicitTheme) {
       throw new Error(`[@maninak/eslint-config] ${problem}`)

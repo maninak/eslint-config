@@ -4,9 +4,16 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ## Unreleased
 
+### Breaking
+
+- **Passing `vue: true`, or a `vue` options object, in a project that lists neither `vue` nor `nuxt` now turns on the preset's Vue rules.** That includes Prettier formatting and the scoped-CSS rules in `.vue` files. Expect new findings in every `.vue` file. Most of them fix themselves with `--fix`.
+- **Passing an option as `undefined`, as a conditional option often does, now behaves like leaving it out.** `typescript: undefined` used to drop every TypeScript rule change the preset makes. `react: undefined` switched the React rules off. `svelte: undefined` failed every `.svelte` file with a parsing error. `vue: undefined` left `.vue` files out of type-aware linting. Expect new findings wherever you passed one of these as `undefined`.
+
 ### Fixed
 
+- Passing `vue: false` in a Vue or Nuxt project now switches the Vue rules off. In a Vue project it used to fail every lint with `Could not find plugin "vue"`.
 - A stylesheet using `@supports selector(...)` or `@supports (--custom: value)` no longer crashes the lint. It used to fail with a `TypeError` from `css/use-baseline`.
+- A `.vue` or `.svelte` file in a project without that framework is no longer linted. It used to fail with `Parsing error: Adjacent JSX elements must be wrapped in an enclosing tag`. A `.svelte` file still hit this in 0.6.0 when `sortImports` or the Tailwind rules were on.
 - The Tailwind rules now check class names inside a type assertion such as `as const`, or a `satisfies` expression. `better-tailwindcss/no-concatenated-classes` no longer reports a `${classes ?? 'rounded'}` or `||` fallback inside a class string.
 
 ### Security

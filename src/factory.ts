@@ -20,7 +20,7 @@ import {
   restoreUnicornRulesOnVue,
 } from './patch-antfu.js'
 import buildPreset from './preset.js'
-import { isInConsumerDeps } from './utils.js'
+import { buildScriptGlobs, isInConsumerDeps } from './utils.js'
 
 export type { ManinakExtraOptions, ManinakOptions } from './options.js'
 
@@ -112,33 +112,47 @@ export async function maninak(
    * when it cannot be honoured, and one they never mentioned should never fail their lint.
    */
   const vueTypeAwareRequested = options.vueTypeAware === true
+  // Nuxt projects usually declare `nuxt` alone, so it counts as Vue
+  const vueEnabled = Boolean(
+    antfuOptions.vue ?? (isInConsumerDeps('vue') || isInConsumerDeps('nuxt')),
+  )
+  const svelteEnabled = Boolean(antfuOptions.svelte ?? isInConsumerDeps('svelte'))
+  const scriptGlobs = buildScriptGlobs({ vue: vueEnabled, svelte: svelteEnabled })
   const jsdocBlocks = resolveRequireJsdocBlocks(requireJsdoc ?? requireJsdocInUtils)
-  const sortImportsBlocks = sortImports ? [buildSortImportsBlock(sortImports)] : []
+  const sortImportsBlocks = sortImports
+    ? [buildSortImportsBlock(sortImports, scriptGlobs)]
+    : []
   const filenameCaseBlocks =
     filenameCase === false
       ? []
-      : buildFilenameCaseBlocks(filenameCase === true ? {} : filenameCase)
+      : buildFilenameCaseBlocks(filenameCase === true ? {} : filenameCase, vueEnabled)
   /*
    * Serial on purpose. These four are independent and `Promise.all` looks like the obvious
    * win, but the cost is module EVALUATION, which node does synchronously once a specifier
    * resolves, so nothing overlaps: measured on a Vue + Tailwind + CSS fixture, parallel came
    * out at 885-1167ms against 895-911ms serial. Do not re-chase this without a new axis.
    */
-  const tailwindBlocks = await resolveTailwindBlocks(tailwind)
+  const tailwindBlocks = await resolveTailwindBlocks(tailwind, scriptGlobs)
   const cssBlocks = await resolveCssBlocks(css)
-  const svelteEnabled = Boolean(antfuOptions.svelte ?? isInConsumerDeps('svelte'))
   const [maninakOptions, ...maninakConfig] = await buildPreset({
     prettierOverrides: prettier,
-    svelteEnabled,
+    vueEnabled,
+    scriptGlobs,
   })
-  const nuxtConfigs = isInConsumerDeps('nuxt') ? await getNuxtConfigs() : []
+  const nuxtConfigs = vueEnabled && isInConsumerDeps('nuxt') ? await getNuxtConfigs() : []
   const frameworkDefaults = {
-    vue: isInConsumerDeps('vue') || isInConsumerDeps('nuxt'),
+    vue: vueEnabled,
     svelte: svelteEnabled,
     react: isInConsumerDeps('react') || isInConsumerDeps('next'),
   }
 
-  const baseOptions = merge(frameworkDefaults, maninakOptions, antfuOptions)
+  // `undefined` keeps the default, so it never wipes a preset option or a detected framework
+  const baseOptions = merge.withOptions(
+    { allowUndefinedOverrides: false },
+    frameworkDefaults,
+    maninakOptions,
+    antfuOptions,
+  )
   const tsconfigPaths = resolveTsconfigPaths(antfuOptions.typescript)
   /*
    * Vue support has to be on for any of this to mean anything: without it antfu builds no
@@ -146,11 +160,10 @@ export async function maninak(
    * `giveVueBlockATypeScriptProject` throw keeps a repo that has no Vue at all from having
    * its whole lint fail over an option that is merely inapplicable to it.
    */
-  const vueEnabled = Boolean(baseOptions.vue)
   if (vueTypeAwareRequested && !vueEnabled) {
     console.warn(
-      `[@maninak/eslint-config] vueTypeAware is on, but Vue support is off (no "vue" or ` +
-        `"nuxt" dependency was detected and "vue" was not passed), so there are no .vue ` +
+      `[@maninak/eslint-config] vueTypeAware is on, but Vue support is off ("vue: false" ` +
+        `was passed, or no "vue" or "nuxt" dependency was detected), so there are no .vue ` +
         `files to lint type-aware. The option is being ignored.`,
     )
   }
@@ -198,7 +211,9 @@ export async function maninak(
   )
 
   dedupePluginRegistrations(configs)
-  restoreUnicornRulesOnVue(configs)
+  if (vueEnabled) {
+    restoreUnicornRulesOnVue(configs)
+  }
   if (cssBlocks.length > 0) {
     keepJavascriptBlocksOffCss(configs)
   }
