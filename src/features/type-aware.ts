@@ -87,12 +87,13 @@ export async function findVueTypeAwareProblem(
   let loaded
   try {
     loaded = (await import('typescript')).default
-  } catch {
+  } catch (error) {
     console.warn(
       `[@maninak/eslint-config] "typescript" could not be imported, so whether ` +
         `${describePaths(tsconfigPaths)} covers .vue files could not be checked. Type-aware ` +
         `linting of SFCs is being left on; if every SFC reports "was not found by the ` +
         `project service", that is why.`,
+      error,
     )
 
     return undefined

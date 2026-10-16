@@ -163,6 +163,13 @@ export async function maninak(
         `was passed, or no "vue" or "nuxt" dependency was detected), so there are no .vue ` +
         `files to lint type-aware. The option is being ignored.`,
     )
+  } else if (vueTypeAwareRequested && tsconfigPaths === undefined) {
+    console.warn(
+      `[@maninak/eslint-config] vueTypeAware is on, but type-aware linting is off ` +
+        `("typescript: false" was passed, or no typescript.tsconfigPath was given and either ` +
+        `the lint root has no tsconfig.json or no package in the workspace declares ` +
+        `"typescript"). The option is being ignored.`,
+    )
   }
   /*
    * The tsconfigs SFC type-awareness would run against, or `undefined` when a precondition

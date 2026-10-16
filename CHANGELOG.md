@@ -14,6 +14,8 @@ Notable changes per release, newest first. Anything that forces you to act befor
 - Passing `vue: false` in a Vue or Nuxt project now switches the Vue rules off. In a Vue project it used to fail every lint with `Could not find plugin "vue"`.
 - A stylesheet using `@supports selector(...)` or `@supports (--custom: value)` no longer crashes the lint. It used to fail with a `TypeError` from `css/use-baseline`.
 - A `.vue` or `.svelte` file in a project without that framework is no longer linted. It used to fail with `Parsing error: Adjacent JSX elements must be wrapped in an enclosing tag`. A `.svelte` file still hit this in 0.6.0 when `sortImports` or the Tailwind rules were on.
+- A `package.json` or `pnpm-workspace.yaml` that fails to parse now prints a warning naming the file and what it costs. A broken sub-package `package.json` or `pnpm-workspace.yaml` used to be skipped without a word, so the framework, Tailwind or type-aware rules could be off with no reason given.
+- Passing `vueTypeAware: true` while type-aware linting is off, through `typescript: false` or because no tsconfig is found, now prints a warning. It used to be ignored without a word.
 - The Tailwind rules now check class names inside a type assertion such as `as const`, or a `satisfies` expression. `better-tailwindcss/no-concatenated-classes` no longer reports a `${classes ?? 'rounded'}` or `||` fallback inside a class string.
 
 ### Security

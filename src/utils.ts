@@ -12,9 +12,22 @@ interface PackageJsonDeps {
 }
 
 function readPackageJsonAt(dir: string): PackageJsonDeps | undefined {
+  const file = path.join(dir, 'package.json')
+  if (!existsSync(file)) {
+    return undefined
+  }
+
   try {
-    return JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as PackageJsonDeps
-  } catch {
+    // npm accepts a UTF-8 byte-order mark, which `JSON.parse` rejects
+    return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as PackageJsonDeps
+  } catch (error) {
+    console.warn(
+      `[@maninak/eslint-config] ${file} could not be parsed, so the preset ignores what it ` +
+        `declares when choosing which rules to turn on (frameworks, Tailwind, type-aware ` +
+        `linting):`,
+      error,
+    )
+
     return undefined
   }
 }
@@ -34,8 +47,13 @@ function getWorkspaceGlobs(root: string, rootPkg: PackageJsonDeps | undefined): 
       if (Array.isArray(parsed?.packages)) {
         return parsed.packages.filter((glob): glob is string => typeof glob === 'string')
       }
-    } catch {
-      // Malformed yaml falls through to the package.json `workspaces` field
+    } catch (error) {
+      console.warn(
+        `[@maninak/eslint-config] ${pnpmWorkspacePath} could not be parsed, so its ` +
+          `\`packages\` are ignored and framework detection falls back to the root ` +
+          `package.json \`workspaces\`:`,
+        error,
+      )
     }
   }
 
@@ -101,8 +119,12 @@ function getWorkspacePackages(): WorkspacePackage[] {
           result.push({ dir, pkg })
         }
       }
-    } catch {
-      // Glob failure degrades to root-only detection
+    } catch (error) {
+      console.warn(
+        `[@maninak/eslint-config] the workspace packages could not be listed, so framework ` +
+          `detection reads only the root package.json:`,
+        error,
+      )
     }
   }
 
@@ -238,8 +260,12 @@ export function findProjectCssFiles(root: string): string[] {
   try {
     files = globSync(['**/*.css'], { cwd: root, ignore: THEME_SCAN_IGNORE, absolute: true })
     files.sort()
-  } catch {
-    // A glob failure degrades to "found nothing", which every caller already explains
+  } catch (error) {
+    console.warn(
+      `[@maninak/eslint-config] the project's CSS files could not be listed, so the CSS ` +
+        `rules and Tailwind theme detection treat the project as having no CSS:`,
+      error,
+    )
     files = []
   }
   projectCssCache.set(root, files)
