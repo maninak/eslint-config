@@ -2,7 +2,7 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
-## Unreleased
+## 0.7.0 (2026-10-16)
 
 ### Breaking
 
