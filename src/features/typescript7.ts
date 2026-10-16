@@ -2,7 +2,8 @@
 
 import type { ResolveFnOutput } from 'node:module'
 import { readFileSync } from 'node:fs'
-import { createRequire, registerHooks } from 'node:module'
+import nodeModule, { createRequire } from 'node:module'
+import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /** The npm alias this package installs TypeScript 6 under, in its `dependencies`. */
@@ -10,6 +11,7 @@ const TYPESCRIPT6_ALIAS = 'typescript6'
 
 let isRegistered = false
 let hasWarnedBridgeMissing = false
+let hasWarnedPnp = false
 const majorByManifestUrl = new Map<string, number>()
 
 function readTypescriptMajor(manifestUrl: string): number {
@@ -39,6 +41,32 @@ function warnBridgeMissingOnce(error: unknown): void {
   )
 }
 
+function warnPnpOnce(): void {
+  if (hasWarnedPnp || !process.versions['pnp']) {
+    return
+  }
+  hasWarnedPnp = true
+  console.warn(
+    `[@maninak/eslint-config] under Yarn Plug'n'Play the TypeScript 6 copy that checks this ` +
+      `TypeScript 7 project cannot resolve types from your dependencies, so the ` +
+      `ts/no-unsafe-* rules report every use of a value from a package. Set "nodeLinker: ` +
+      `node-modules" in .yarnrc.yml.`,
+  )
+}
+
+/** Whether the `typescript` installed for the lint root is 7 or later. */
+function isRootOnTypescript7(): boolean {
+  try {
+    const manifestPath = createRequire(path.join(process.cwd(), 'package.json')).resolve(
+      'typescript/package.json',
+    )
+
+    return readTypescriptMajor(pathToFileURL(manifestPath).href) >= 7
+  } catch {
+    return false
+  }
+}
+
 /**
  * Points every `typescript` import in this process at the TypeScript 6 this package ships,
  * wherever the importer's own `typescript` is 7 or later. Other importers are untouched.
@@ -54,7 +82,20 @@ export function registerTypescript6Bridge(): void {
   }
   isRegistered = true
 
-  registerHooks({
+  // Bun has no `registerHooks`, so a TypeScript 6 project lints as before and 7 cannot
+  if (typeof nodeModule.registerHooks !== 'function') {
+    if (isRootOnTypescript7()) {
+      console.warn(
+        `[@maninak/eslint-config] this project is on TypeScript 7, but this runtime has no ` +
+          `module.registerHooks, so the preset cannot hand typescript-eslint its TypeScript 6 ` +
+          `copy and typescript-eslint will refuse TypeScript 7. Run ESLint with Node 22.22.2 or later.`,
+      )
+    }
+
+    return
+  }
+
+  nodeModule.registerHooks({
     resolve(specifier, context, nextResolve): ResolveFnOutput {
       const isTypescript = specifier === 'typescript' || specifier.startsWith('typescript/')
       if (!isTypescript || specifier.startsWith('typescript/unstable/')) {
@@ -81,6 +122,8 @@ export function registerTypescript6Bridge(): void {
        */
       try {
         const resolvedPath = createRequire(import.meta.url).resolve(bridged)
+        warnPnpOnce()
+
         return { url: pathToFileURL(resolvedPath).href, shortCircuit: true }
       } catch (error) {
         warnBridgeMissingOnce(error)

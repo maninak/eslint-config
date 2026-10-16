@@ -11,7 +11,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Added
 
-- A project on TypeScript 7 now gets type-aware linting, checked by the TypeScript 6 the preset ships ([details](./README.md#7-recommended-tsconfigjson-options)). Every lint used to fail with `typescript-eslint does not support TS 7.0.`. The install may warn that typescript-eslint's `typescript` peer is unmet, which is expected.
+- A project on TypeScript 7 now gets type-aware linting, checked by the TypeScript 6 the preset ships ([details](./README.md#7-recommended-tsconfigjson-options)). Installing used to fail with `ERESOLVE` on npm, and every lint failed with `typescript-eslint does not support TS 7.0.` on pnpm and Yarn. The install may warn that typescript-eslint's `typescript` peer is unmet, which is expected.
 
 ### Fixed
 

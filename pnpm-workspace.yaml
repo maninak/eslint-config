@@ -5,6 +5,6 @@ allowBuilds:
 
 # 2.0.1 fixes `css/use-baseline` crashing the whole lint on `@supports selector(...)`, a rule
 # the preset turns on by default. Drop this after 2026-10-16T21:00Z, a day after 2.0.1 was
-# published, and do not publish the preset before then.
+# published.
 minimumReleaseAgeExclude:
   - '@eslint/css@2.0.1'
