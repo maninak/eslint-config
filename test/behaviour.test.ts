@@ -1104,6 +1104,7 @@ describe('maninak/comment-format', () => {
     expect(reported).toEqual([
       'template-directives-stay',
       'template-markup-reports',
+      'template-markup-attribute-reports',
       'template-trailing-reports',
     ])
   })
@@ -1491,21 +1492,21 @@ describe('maninak/no-nullish-comparison', () => {
     ])
   })
 
-  it('leaves a `!!x` that is the whole test to no-extra-boolean-cast', async () => {
-    it('with no types, leaves `!!x && y` alone and still fixes a lone `!!x`', async () => {
-      const eslint = new ESLint({
-        overrideConfigFile: true,
-        overrideConfig: [{ plugins: { maninak: maninakPlugin }, rules: { [ruleId]: 'warn' } }],
-        fix: true,
-      })
-      const code = 'export const a = !!window.matchMedia && 1\nexport const b = !!window\n'
-      const [result] = await eslint.lintText(code, { filePath: 'file.js' })
-
-      expect(result!.output).toBe(
-        'export const a = !!window.matchMedia && 1\nexport const b = Boolean(window)\n',
-      )
+  it('with no types, leaves `!!x && y` alone and still fixes a lone `!!x`', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [{ plugins: { maninak: maninakPlugin }, rules: { [ruleId]: 'warn' } }],
+      fix: true,
     })
+    const code = 'export const a = !!window.matchMedia && 1\nexport const b = !!window\n'
+    const [result] = await eslint.lintText(code, { filePath: 'file.js' })
 
+    expect(result!.output).toBe(
+      'export const a = !!window.matchMedia && 1\nexport const b = Boolean(window)\n',
+    )
+  })
+
+  it('leaves a `!!x` that is the whole test to no-extra-boolean-cast', async () => {
     const { getCaseArea } = createCaseHelpers(fixturePath, ruleId)
     const { start, end } = getCaseArea('double-negation-owned-by-another-rule')
     const results = await lint(fixturePath, tsOptions)

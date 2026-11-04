@@ -27,6 +27,12 @@ const count = 1
   <!--! This banner keeps its exact shape, however long it runs, and past the ninety-five limit too -->
   <!-- @case template-markup-reports -->
   <!-- <div class="a commented out line of markup that runs far past the ninety-five column limit"></div> -->
+  <!-- @case template-markup-attribute-reports -->
+  <!--
+    <span
+      class="a commented out attribute of markup that runs far past the ninety-five column limit"
+    ></span>
+  -->
   <!-- @case template-trailing-reports -->
   <div class="a"></div><!-- This comment follows markup on its line and runs past the column limit -->
 </template>

@@ -177,7 +177,7 @@ function isCodeLike(trimmed: string): boolean {
 
 /** Whether commented-out markup sits on this line of an HTML comment. */
 function isTemplateCodeLike(trimmed: string): boolean {
-  return /<\/?[a-z]|\{\{/i.test(trimmed) || isCodeLike(trimmed)
+  return /<\/?[a-z]|\{\{|^[:@#\w-]+=["']/i.test(trimmed) || isCodeLike(trimmed)
 }
 
 /** Whether a line keeps its meaning only on one line, so it never joins or splits. */
