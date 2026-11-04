@@ -35,6 +35,26 @@ const count = 1
     <span
       class="a commented out attribute of markup that runs far past the ninety-five column limit"
     ></span>
+    <button
+      @click.prevent="a commented out handler with a modifier that runs past the ninety-five limit"
+      class="aaa
+        a long value spanning lines inside a commented out attribute that runs far past the limit
+        short"
+    ></button>
+  -->
+  <!-- @case template-attribute-only-reports -->
+  <!--
+    class="a commented out attribute of markup with no tag at all that runs far past the ninety-five limit"
+  -->
+  <!-- @case template-bare-attribute-first-reports -->
+  <!--
+    v-else aria-label="a commented out attribute after a bare one that runs far past the ninety-five limit"
+  -->
+  <!-- @case template-mid-line-tag-reports -->
+  <!--
+    old: <button class="aaa
+      a long value spanning lines inside a commented out attribute that runs far far far past the limit
+      short"></button>
   -->
   <!-- @case template-trailing-reports -->
   <div class="a"></div><!-- This comment follows markup on its line and runs past the column limit -->

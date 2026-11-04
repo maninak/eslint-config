@@ -175,9 +175,9 @@ function isCodeLike(trimmed: string): boolean {
   return endsInCodeBrace || CODE_SHAPES.some((shape) => shape.test(masked))
 }
 
-/** Whether commented-out markup sits on this line of an HTML comment. */
+/** Whether a line of an HTML comment holds a template expression or code. */
 function isTemplateCodeLike(trimmed: string): boolean {
-  return /<\/?[a-z]|\{\{|^[:@#\w-]+=["']/i.test(trimmed) || isCodeLike(trimmed)
+  return trimmed.includes('{{') || isCodeLike(trimmed)
 }
 
 /** Whether a line keeps its meaning only on one line, so it never joins or splits. */
@@ -553,6 +553,11 @@ export function formatHtmlComment(site: CommentSite): CommentFinding[] {
     ),
     origin: rawLines.map((_, index) => index),
   })
+  // A new line inside commented-out markup garbles an attribute value once uncommented
+  if (body.lines.some((line) => /<\/?[a-z]|(?:^|\s)[:@#\w.[\]-]+=["']/i.test(line.trim()))) {
+    return findOverflowingLines(site, 'cannotWrap')
+  }
+
   const plan = planFill(body.lines, indent.length + 2, max, isTemplateCodeLike)
   const findings: CommentFinding[] = plan.unfixable.map((index) => ({
     messageId: 'cannotWrap',

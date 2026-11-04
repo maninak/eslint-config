@@ -1105,6 +1105,9 @@ describe('maninak/comment-format', () => {
       'template-directives-stay',
       'template-markup-reports',
       'template-markup-attribute-reports',
+      'template-attribute-only-reports',
+      'template-bare-attribute-first-reports',
+      'template-mid-line-tag-reports',
       'template-trailing-reports',
     ])
   })
