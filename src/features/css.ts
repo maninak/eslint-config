@@ -4,6 +4,7 @@ import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
+import { maninakPlugin } from '../plugin.js'
 import { findProjectCssFiles, interopDefault } from '../utils.js'
 import {
   findTailwindEntryPoints,
@@ -69,10 +70,12 @@ export interface CssOptions {
  * @param options How strict `use-baseline` should be. See {@link CssOptions}.
  * @param dialect Tailwind dialect this project's CSS is written in, or `undefined` for plain
  * CSS.
+ * @param printWidth The column limit for `maninak/css-comment-format`.
  */
 async function buildCssBlocks(
   options: CssOptions,
   dialect: 'tailwind3' | 'tailwind4' | undefined,
+  printWidth: number,
 ): Promise<TypedFlatConfigItem[]> {
   const { available = 'widely' } = options
 
@@ -104,11 +107,12 @@ async function buildCssBlocks(
         tolerant: true,
         ...(customSyntax ? { customSyntax } : {}),
       },
-      plugins: { css: pluginCss },
+      plugins: { css: pluginCss, maninak: maninakPlugin },
       rules: {
         // `recommended` ships everything as an error, and this preset reports without blocking
         ...Object.fromEntries(Object.keys(recommended.rules).map((rule) => [rule, 'warn'])),
         'css/use-baseline': ['warn', { available }],
+        'maninak/css-comment-format': ['warn', { maxColumns: printWidth }],
 
         /*
          * A stylesheet that reads `var(--token)` cannot prove the token exists, because the
@@ -135,6 +139,7 @@ async function buildCssBlocks(
  */
 export async function resolveCssBlocks(
   option: boolean | CssOptions | undefined,
+  printWidth: number,
 ): Promise<TypedFlatConfigItem[]> {
   if (option === false) {
     return []
@@ -147,5 +152,6 @@ export async function resolveCssBlocks(
   return await buildCssBlocks(
     option === true || !option ? {} : option,
     detectTailwindCssDialect(),
+    printWidth,
   )
 }

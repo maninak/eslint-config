@@ -1,7 +1,6 @@
 import type { Rule } from 'eslint'
 import type { Comment } from 'estree'
-
-const DEFAULT_MAX_COLUMNS = 95
+import { DEFAULT_MAX_COLUMNS, maskInlineSpans, splitAtWordGaps } from './comment-fill.js'
 
 /**
  * Enforces that no physical line of a JSDoc block comment (a `/**` block) runs past the column
@@ -16,8 +15,10 @@ const DEFAULT_MAX_COLUMNS = 95
  *
  * It leaves untouched, and does not report, any line it cannot wrap safely:
  * - fenced code blocks and `@example` bodies, where reflowing would corrupt the code
- * - lines with an inline `{@tag ...}`, a markdown table (a `|`), or the closing `*\/` on them
+ * - lines with a markdown table (a `|`), or the closing `*\/` on them
  * - lines whose single longest word cannot itself fit, e.g. a long URL
+ *
+ * A `code` span or an inline `{@tag ...}` wraps as one word unless it cannot fit on a line.
  *
  * The limit is the first option's `maxColumns` (default 95), like prettier's `printWidth`.
  */
@@ -48,11 +49,10 @@ const jsdocMaxLen: Rule.RuleModule = {
       return comment.type === 'Block' && comment.value.startsWith('*')
     }
 
-    /** Content this rule must not reflow: inline tags, tables, fences, or a closing `*\/`. */
+    /** Whether `content` holds a table, a fence or a closing `*\/`, which stay unflowed. */
     function isUnsafeToWrap(content: string): boolean {
       return (
-        content.includes('{@') ||
-        content.includes('|') ||
+        maskInlineSpans(content).includes('|') ||
         content.includes('```') ||
         content.includes('*/')
       )
@@ -64,7 +64,7 @@ const jsdocMaxLen: Rule.RuleModule = {
      * `undefined` when one word cannot fit even alone, so the caller leaves the line as-is.
      */
     function wrapContent(content: string, prefix: string): string[] | undefined {
-      const parts = content.split(/(\s+)/)
+      const parts = splitAtWordGaps(content, max - prefix.length)
       const lines: string[] = []
       let current = ''
 
@@ -175,10 +175,9 @@ const jsdocMaxLen: Rule.RuleModule = {
      * gives up on the lot, and lines that could have wrapped would silently stop wrapping.
      */
     function hasUnbreakableWord(content: string, prefix: string): boolean {
-      return content
-        .trim()
-        .split(/\s+/)
-        .some((word) => prefix.length + word.length > max)
+      return splitAtWordGaps(content.trim(), max - prefix.length).some(
+        (part) => prefix.length + part.length > max,
+      )
     }
 
     /**

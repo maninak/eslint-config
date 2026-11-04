@@ -20,7 +20,7 @@ import {
   keepJavascriptBlocksOffCss,
   restoreUnicornRulesOnVue,
 } from './patch-antfu.js'
-import buildPreset from './preset.js'
+import buildPreset, { mergePrettierOptions } from './preset.js'
 import { buildScriptGlobs, isInConsumerDeps } from './utils.js'
 
 export type { ManinakExtraOptions, ManinakOptions } from './options.js'
@@ -158,9 +158,10 @@ export async function maninak(
    * fixture, parallel came out at 885-1167ms against 895-911ms serial.
    */
   const tailwindBlocks = await resolveTailwindBlocks(tailwind, scriptGlobs)
-  const cssBlocks = await resolveCssBlocks(css)
+  const prettierOptions = mergePrettierOptions(prettier)
+  const cssBlocks = await resolveCssBlocks(css, prettierOptions.printWidth!)
   const [maninakOptions, ...maninakConfig] = await buildPreset({
-    prettierOverrides: prettier,
+    prettierOptions,
     vueEnabled,
     scriptGlobs,
   })

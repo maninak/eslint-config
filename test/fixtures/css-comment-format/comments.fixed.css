@@ -1,0 +1,64 @@
+/* @case fill */
+/*
+ * This line runs past the ninety-five column limit, so it fills with the rest of its
+ * paragraph, down to the end.
+ */
+.a { color: red; }
+
+/* @case shape */
+/*
+ * Text on the opener
+ * and no stars below it
+ */
+.b { color: red; }
+
+/* @case one-line-expands */
+/*
+ * This one-line comment runs past the ninety-five column limit, so it takes the block
+ * shape now.
+ */
+.c { color: red; }
+
+/* @case short-block-never-collapses */
+/*
+ * A short multi-line block
+ */
+.d { color: red; }
+
+/* @case doc-block-stays */
+/**
+ * A doc block keeps its stars
+ */
+.d2 { color: red; }
+
+/* @case banner-stays */
+/*! This banner keeps its exact shape, however long it runs, and past the ninety-five limit too. */
+/*! Multi-line banner
+    with no stars
+*/
+.e { color: red; }
+
+/* @case directives-stay */
+/* eslint-disable
+   css/no-empty-blocks,
+   css/use-baseline
+*/
+/* eslint-enable css/no-empty-blocks, css/use-baseline */
+/* stylelint-disable
+   color-named
+*/
+.f { color: red; }
+
+/* @case commented-out-rule-keeps-shape */
+/*
+.g {
+  color: red;
+}
+*/
+
+/* @case code-after-reports */
+/* This comment shares its line with code, and the comment itself runs past the ninety-five limit. */ .h { color: red; }
+
+/* @case long-directive-reports */
+/* stylelint-disable color-named, declaration-no-important, selector-max-id -- this long reason wraps */
+.i { color: red; }

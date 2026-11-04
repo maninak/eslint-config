@@ -830,6 +830,8 @@ describe('maninak/jsdoc-max-len', () => {
     'wrap-paragraph-fire',
     'wrap-above-url-fire',
     'wrap-oneline-indented-fire',
+    'wrap-inline-tag-fire',
+    'wrap-over-long-span-fire',
   ]
 
   for (const caseName of fireCases) {
@@ -844,7 +846,6 @@ describe('maninak/jsdoc-max-len', () => {
     'short-ok',
     'keep-fence-ok',
     'keep-example-ok',
-    'keep-inline-tag-ok',
     'keep-table-ok',
     'keep-url-ok',
     'keep-trailing-ok',
@@ -875,6 +876,22 @@ describe('maninak/jsdoc-max-len', () => {
     const fixed = await lintAndFix(fixturePath)
 
     expect(fixed).toContain(` * @param foo ${a50}\n * ${b50} more`)
+  })
+
+  it('auto-fix keeps an inline tag whole when the wrap lands on it', async () => {
+    const fixed = await lintAndFixRule(fixturePath, ruleId)
+
+    expect(fixed).toContain(
+      ' * This line reaches almost to the column limit and then holds\n * {@link SomeType | a piped link text} and more.\n',
+    )
+  })
+
+  it('auto-fix wraps a span too long for any line at its own spaces', async () => {
+    const fixed = await lintAndFixRule(fixturePath, ruleId)
+
+    expect(fixed).toContain(
+      ' * This line holds `a span of inline code that is far too long to fit on any single line of a\n * comment under the limit` and more.\n',
+    )
   })
 
   it('auto-fix wraps a long prose line so the opening words now fit the limit', async () => {
@@ -929,10 +946,6 @@ describe('maninak/jsdoc-max-len', () => {
     )
 
     expect(fixed).toContain(
-      'See {@link SomeVeryLongReferenceIdentifier} for the complete explanation of how this behaves ok.',
-    )
-
-    expect(fixed).toContain(
       'https://example.com/some/really/long/path/segment/that/has/no/spaces/and/cannot/be/wrapped/at/all',
     )
     // The trailing block comment is not converted to multiline (code precedes it on the line)
@@ -951,6 +964,219 @@ describe('maninak/jsdoc-max-len', () => {
     } finally {
       rmSync(settledPath, { force: true })
     }
+  })
+})
+
+describe('maninak/comment-format', () => {
+  const ruleId = 'maninak/comment-format'
+  const fixture = 'test/fixtures/comment-format.ts'
+  const fixed = 'test/fixtures/comment-format.fixed.ts'
+  const vueDir = 'test/fixtures/vue-project'
+  const cssDir = 'test/fixtures/css-comment-format'
+  const cssRuleId = 'maninak/css-comment-format'
+
+  /** The `@case` names of `file` holding a finding of `rule`, under the default width. */
+  async function listReportedCases(
+    file: string,
+    rule: string,
+    options?: Parameters<typeof lint>[1],
+  ): Promise<string[]> {
+    const results = await lint(file, options)
+    const { caseHasViolation } = createCaseHelpers(file, rule)
+    const names = [...readFileSync(file, 'utf-8').matchAll(/@case (\S+)/g)].map(
+      (match) => match[1]!,
+    )
+
+    return names.filter((name) => caseHasViolation(results, name))
+  }
+
+  /** Runs every fixer of the preset on `text` twice, returning both results. */
+  async function fixTwiceWithFullPreset(
+    text: string,
+    filePath: string,
+  ): Promise<{ first: string; second: string }> {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: await maninak(),
+      fix: true,
+    })
+    const [firstRun] = await eslint.lintText(text, { filePath })
+    const first = firstRun?.output ?? text
+    const [secondRun] = await eslint.lintText(first, { filePath })
+
+    return { first, second: secondRun?.output ?? first }
+  }
+
+  it('rewrites the script fixture to the exact expected output', async () => {
+    const output = await lintAndFixRule(fixture, ruleId)
+
+    expect(output).toBe(readFileSync(fixed, 'utf-8'))
+  })
+
+  it('reaches a fixed point, leaving only the lines a person must shorten', async () => {
+    const output = await lintAndFixRule(fixed, ruleId)
+
+    expect(output).toBe(readFileSync(fixed, 'utf-8'))
+    expect(await listReportedCases(fixed, ruleId)).toEqual([
+      'long-line-directive-reports',
+      'long-block-directive-reports',
+      'trailing-reports',
+      'table-reports',
+      'code-reports',
+      'arrow-reports',
+      'long-span-reports',
+      'mixed-stars-report',
+      'emphasis-star-reports',
+      'wrap-would-form-a-directive',
+      'wrap-would-form-a-ts-directive',
+    ])
+  })
+
+  it('does not fight the rest of the preset on a script file', async () => {
+    const { first, second } = await fixTwiceWithFullPreset(
+      readFileSync(fixture, 'utf-8'),
+      fixture,
+    )
+
+    expect(first).toContain(
+      '// A walk on from a held picture keeps its full deadline, so held-down keys never freeze\n// the view\n',
+    )
+
+    expect(second).toBe(first)
+  })
+
+  it.each([
+    { dir: '.', file: fixture, fixedFile: fixed, rule: ruleId },
+    {
+      dir: vueDir,
+      file: 'CommentFormat.vue',
+      fixedFile: 'CommentFormat.fixed.vue',
+      rule: ruleId,
+    },
+    { dir: cssDir, file: 'comments.css', fixedFile: 'comments.fixed.css', rule: cssRuleId },
+  ])(
+    'keeps CRLF line endings when it rewrites $file',
+    async ({ dir, file, fixedFile, rule }) => {
+      const { output, expected } = await callAtDir(dir, async () => {
+        const eslint = new ESLint({
+          overrideConfigFile: true,
+          overrideConfig: await maninak(),
+          fix: (message) => message.ruleId === rule,
+        })
+        const [result] = await eslint.lintText(
+          readFileSync(file, 'utf-8').replaceAll('\n', '\r\n'),
+          { filePath: file },
+        )
+
+        return {
+          output: result?.output,
+          expected: readFileSync(fixedFile, 'utf-8').replaceAll('\n', '\r\n'),
+        }
+      })
+
+      expect(output).toBe(expected)
+    },
+  )
+
+  it('follows the print width', async () => {
+    const reported = await listReportedCases(fixed, ruleId, { prettier: { printWidth: 200 } })
+
+    expect(reported).toEqual(['mixed-stars-report', 'emphasis-star-reports'])
+  })
+
+  it('rewrites a .vue file to the exact expected output', async () => {
+    const output = await callAtDir(
+      vueDir,
+      async () => await lintAndFixRule('CommentFormat.vue', ruleId),
+    )
+
+    expect(output).toBe(readFileSync(`${vueDir}/CommentFormat.fixed.vue`, 'utf-8'))
+  })
+
+  it('reaches a fixed point on a .vue file, leaving only lines a person must shorten', async () => {
+    const { output, reported } = await callAtDir(vueDir, async () => ({
+      output: await lintAndFixRule('CommentFormat.fixed.vue', ruleId),
+      reported: await listReportedCases('CommentFormat.fixed.vue', ruleId),
+    }))
+
+    expect(output).toBe(readFileSync(`${vueDir}/CommentFormat.fixed.vue`, 'utf-8'))
+    expect(reported).toEqual([
+      'template-directives-stay',
+      'template-markup-reports',
+      'template-trailing-reports',
+    ])
+  })
+
+  it('does not fight prettier-vue or vue-scoped-css on a .vue file', async () => {
+    const { first, second } = await callAtDir(
+      vueDir,
+      async () =>
+        await fixTwiceWithFullPreset(
+          readFileSync('CommentFormat.vue', 'utf-8'),
+          'CommentFormat.vue',
+        ),
+    )
+
+    expect(first).toContain(
+      '  <!--\n    This template comment runs past the ninety-five column limit, so it takes the block shape.\n  -->',
+    )
+
+    expect(first).toContain('/*\n * Text on the opener\n * and no stars below it\n */')
+    expect(second).toBe(first)
+  })
+
+  it('rewrites a .css file to the exact expected output and a fixed point', async () => {
+    const { output, refixed } = await callAtDir(cssDir, async () => ({
+      output: await lintAndFixRule('comments.css', cssRuleId),
+      refixed: await lintAndFixRule('comments.fixed.css', cssRuleId),
+    }))
+    const expected = readFileSync(`${cssDir}/comments.fixed.css`, 'utf-8')
+
+    expect(output).toBe(expected)
+    expect(refixed).toBe(expected)
+  })
+
+  it('reports the .css lines a person must shorten, at the print width', async () => {
+    const { reported, wide } = await callAtDir(cssDir, async () => ({
+      reported: await listReportedCases('comments.fixed.css', cssRuleId),
+      wide: await lint('comments.fixed.css', { prettier: { printWidth: 200 } }),
+    }))
+
+    expect(reported).toEqual(['code-after-reports', 'long-directive-reports'])
+    expect(wide.filter((result) => result.ruleId === cssRuleId)).toEqual([])
+  })
+
+  it('leaves an unclosed .css comment alone, keeping its last words', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: await maninak(),
+      fix: (message) => message.ruleId === cssRuleId,
+    })
+    const css = `.a { color: red; }\n/* ${'word '.repeat(19)}end\nlast line`
+    const [result] = await callAtDir(
+      cssDir,
+      async () => await eslint.lintText(css, { filePath: 'unclosed.css' }),
+    )
+
+    expect(result?.output).toBeUndefined()
+    expect(result?.messages.filter((message) => message.ruleId === cssRuleId)).toEqual([])
+  })
+
+  it('wraps a comment in Tailwind CSS, which runs on a different grammar', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: await maninak({ tailwind: false }),
+      fix: (message) => message.ruleId === cssRuleId,
+    })
+    const css = `@import 'tailwindcss';\n@custom-variant dark (&:where(.dark, .dark *));\n\n/* ${'word '.repeat(19)}end */\n`
+    const [result] = await callAtDir(
+      'test/fixtures/css-tailwind',
+      async () => await eslint.lintText(css, { filePath: 'comment.css' }),
+    )
+
+    expect(result?.output).toBe(
+      `@import 'tailwindcss';\n@custom-variant dark (&:where(.dark, .dark *));\n\n/*\n * ${'word '.repeat(17)}word\n * word end\n */\n`,
+    )
   })
 })
 

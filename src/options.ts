@@ -106,7 +106,7 @@ export interface ManinakExtraOptions {
   vueTypeAware?: boolean
 
   /**
-   * Prettier options merged over the preset's, for every file the preset formats. The JSDoc
+   * Prettier options merged over the preset's, for every file the preset formats. The comment
    * width rules follow `printWidth`. Both prettier plugins let these win over any Prettier
    * config file, so pass the same object your `prettier.config.mjs` exports to keep
    * Prettier and ESLint agreeing. `plugins` and `parser` are ignored here, since

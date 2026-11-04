@@ -33,8 +33,9 @@ describe('factory', () => {
       readFileSync(requireFromAntfu.resolve('@typescript-eslint/parser/package.json'), 'utf8'),
     ) as { peerDependencies: { typescript: string } }
 
-    // Red here means retire the bridge: its feature file and tsup entry, the `typescript6` dep,
-    // the `^7` peer range, the README paragraph, the warning's changelog hint, and this test
+    // Red here means retire the bridge: its feature file and tsup entry, the `typescript6`
+    // dep, the `^7` peer range, the README paragraph, the warning's changelog hint, and
+    // this test
     expect(semver.satisfies('7.1.0', manifest.peerDependencies.typescript)).toBe(false)
   })
 })

@@ -414,6 +414,18 @@ export default maninak(
 )
 ```
 
+### Comment formatting
+
+Prettier never wraps comments, so `maninak/comment-format` and `maninak/css-comment-format` warn on them and `--fix` wraps them. They cover `//` and `/* */` in scripts and `.vue` `<script>`, `/* */` in `.css` files ([CSS](#css)) and plain CSS `.vue` `<style>`, and `<!-- -->` in `.vue` templates. Code blocks in Markdown count too. `maninak/jsdoc-max-len` handles `/**` in scripts.
+
+A line past `printWidth` rewraps together with the rest of its paragraph below it, so an edit within the width reflows nothing. To keep two lines apart, put a blank comment line between them.
+
+A multi-line `/* */` block takes the `/*`, ` * text`, ` */` shape. A block with no stars keeps its shape when a line in it looks like code. A block with a decorated border stays as written, and one with stray stars gets a warning to fix by hand.
+
+`/*!` banners and directives such as `eslint-disable` or `@ts-expect-error` stay as written. A long line that cannot wrap safely, such as a directive, a comment after code or a line that looks like code, gets a warning to shorten it by hand. A line holding a word too long for any line, such as a URL, gets no wrap and no warning.
+
+To turn the rules off, pass `{ rules: { 'maninak/comment-format': 'off' } }` and `{ files: ['**/*.css'], rules: { 'maninak/css-comment-format': 'off' } }` as the second and third arguments to `maninak()`, with `{}` first if you set no options. With `css: false`, leave out the `.css` object, because its `files` glob makes ESLint parse those files as JavaScript.
+
 ### CSS
 
 Nothing else in this preset reads `.css` files: without this option they are neither linted nor formatted. [`@eslint/css`](https://github.com/eslint/css) lints them wherever the project has any CSS at all, catching what no other tool here can see: a misspelled property, a value no property accepts, a duplicated `@import` or keyframe selector, an unmatchable selector, a malformed `grid-template-areas`.
@@ -529,7 +541,7 @@ import prettierConfig from './prettier.config.mjs'
 export default maninak({ prettier: prettierConfig })
 ```
 
-The JSDoc width rules follow the `printWidth` you pass. Your `plugins` reach ESLint through the config file, as they always did. When ESLint checks formatting, `overrides` cannot narrow an option that the preset or your top-level config sets, and the preset warns when one tries.
+The comment width rules follow the `printWidth` you pass. Your `plugins` reach ESLint through the config file, as they always did. When ESLint checks formatting, `overrides` cannot narrow an option that the preset or your top-level config sets, and the preset warns when one tries.
 
 ### Disable Prettier formatting enforcement
 

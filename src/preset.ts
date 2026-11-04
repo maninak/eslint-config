@@ -8,12 +8,8 @@ import configPrettier from 'eslint-config-prettier'
 import pluginJasmine from 'eslint-plugin-jasmine'
 import pluginPrettier from 'eslint-plugin-prettier'
 import { buildSortImportsOptions, SORT_IMPORTS_SEVERITY } from './features/sort-imports.js'
+import { maninakPlugin } from './plugin.js'
 import prettierConfig from './prettier.js'
-import compactReturn from './rules/compact-return.js'
-import jsdocMaxLen from './rules/jsdoc-max-len.js'
-import jsdocOneline from './rules/jsdoc-oneline.js'
-import noNullishComparison from './rules/no-nullish-comparison.js'
-import preferConciseAsyncArrow from './rules/prefer-concise-async-arrow.js'
 import {
   getConsumerVueVersion,
   interopDefault,
@@ -77,7 +73,7 @@ function restoreGetSourceCode<T extends { rules: Record<string, Rule.RuleModule>
  * preset value. Warns about any `overrides` entry setting an option the result carries, since
  * a config file's `overrides` lose to these options and an inline one is ignored.
  */
-function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
+export function mergePrettierOptions(consumerOptions: PrettierConfig = {}): PrettierConfig {
   // Both prettier plugins hand these options to a worker thread, which a plugin object cannot
   // cross into, and the resolved config file already supplies `plugins` and `parser`
   const { overrides = [], plugins: _plugins, parser: _parser, ...rest } = consumerOptions
@@ -108,17 +104,16 @@ function mergePrettierOptions(consumerOptions: PrettierConfig): PrettierConfig {
  * `isInConsumerDeps('nuxt')`, evaluate on every call, which tests in other cwds rely on.
  */
 export default async function buildPreset({
-  prettierOverrides = {},
+  prettierOptions,
   vueEnabled,
   scriptGlobs,
 }: {
-  prettierOverrides?: PrettierConfig
+  prettierOptions: PrettierConfig
   vueEnabled: boolean
   /** The script files to lint, from `buildScriptGlobs`. */
   scriptGlobs: string[]
 }): Promise<[NonNullable<Parameters<typeof antfu>['0']>, ...TypedFlatConfigItem[]]> {
   const resolvedVueVersion = getConsumerVueVersion()
-  const prettierOptions = mergePrettierOptions(prettierOverrides)
   const printWidth = prettierOptions.printWidth!
   /*
    * Loaded only where Vue support is on, because these two cost ~290ms to import and a
@@ -271,17 +266,7 @@ export default async function buildPreset({
         // antfu with `stylistic: false` does not register the @stylistic plugin, but
         // `style/member-delimiter-style` further below needs it
         style: interopDefault(pluginStylistic),
-        // A single registration for every custom maninak rule. Separate `maninak` plugin
-        // objects under one key conflict in flat config, so all custom rules live here.
-        maninak: {
-          rules: {
-            'prefer-concise-async-arrow': preferConciseAsyncArrow,
-            'compact-return': compactReturn,
-            'jsdoc-oneline': jsdocOneline,
-            'jsdoc-max-len': jsdocMaxLen,
-            'no-nullish-comparison': noNullishComparison,
-          },
-        },
+        maninak: maninakPlugin,
       },
       rules: {
         /*
@@ -458,6 +443,9 @@ export default async function buildPreset({
         // only acts on a block with a line past the width, and `jsdoc-oneline` only produces
         // a line within it, so the two cannot loop.
         'maninak/jsdoc-max-len': ['warn', { maxColumns: printWidth }],
+        // `/**` belongs to the two rules above, and this one owns the other forms in scripts
+        // and `.vue`
+        'maninak/comment-format': ['warn', { maxColumns: printWidth }],
         // It conflicts with prettier, and `curly: 'all'` owns braceless ifs
         'antfu/if-newline': 'off',
         'antfu/import-dedupe': 'warn',
@@ -523,7 +511,8 @@ export default async function buildPreset({
           'warn',
           {
             allowExpressions: true,
-            allowConciseArrowFunctionExpressionsStartingWithVoid: true, // eslint-disable-line id-length
+            // eslint-disable-next-line id-length
+            allowConciseArrowFunctionExpressionsStartingWithVoid: true,
             allowIIFEs: true,
           },
         ],

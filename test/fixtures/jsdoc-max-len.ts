@@ -53,12 +53,19 @@ export const _fence = 1
  */
 export const _example = 1
 
-// @case keep-inline-tag-ok
-// A line carrying an inline `{@link}` tag is not wrapped, since a break could split the tag.
+// @case wrap-inline-tag-fire
+// An inline `{@link}` tag wraps as one word, so a break never lands inside it.
 /**
- * See {@link SomeVeryLongReferenceIdentifier} for the complete explanation of how this behaves ok.
+ * This line reaches almost to the column limit and then holds {@link SomeType | a piped link text} and more.
  */
 export const _inlineTag = 1
+
+// @case wrap-over-long-span-fire
+// A span too long for any line wraps at its own spaces, so the rest of the line still fits.
+/**
+ * This line holds `a span of inline code that is far too long to fit on any single line of a comment under the limit` and more.
+ */
+export const _overLongSpan = 1
 
 // @case keep-table-ok
 // A markdown table row (it contains a `|`) is not wrapped.

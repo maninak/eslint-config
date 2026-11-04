@@ -204,8 +204,9 @@ describe('the prettier options are published for the prettier binary', () => {
 })
 
 /*
- * Importing the package registers a process-wide resolve hook, before antfu's own plugins load,
- * so this runs in a child process. Each project holds a stub `typescript` reporting a version.
+ * Importing the package registers a process-wide resolve hook, before antfu's own plugins
+ * load, so this runs in a child process. Each project holds a stub `typescript` reporting
+ * a version.
  */
 describe('typescript resolves to the bundled TypeScript 6 only where a project is on 7', () => {
   function makeProjectWithTypescript(root: string, version: string): string {
@@ -276,8 +277,9 @@ describe('typescript resolves to the bundled TypeScript 6 only where a project i
       }
 
       expect(seen).toEqual({ 'ts-7.0.2': ['6.0', '6.0'], 'ts-5.9.3': ['5.9', '5.9'] })
-      // A plugin antfu imports loads typescript-eslint as it evaluates, so the bridge goes first.
-      // If only 'bridge' shows, nothing loads typescript-eslint at import any more, so drop this.
+      // A plugin antfu imports loads typescript-eslint as it evaluates, so the bridge goes
+      // first. If only 'bridge' shows, nothing loads typescript-eslint at import any more, so
+      // drop this.
       expect(firstEvents).toEqual(['bridge', 'plugin'])
     } finally {
       rmSync(root, { recursive: true, force: true })
