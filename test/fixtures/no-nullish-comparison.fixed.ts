@@ -355,3 +355,9 @@ export const _looseEmptyAlone = name == ''
 
 // @case comment-inside
 export const _commented = rec /* why */ === undefined
+
+// @case always-defined-function
+declare const api: { run: () => boolean }
+const _fnSaved = !!api.run && now === 5
+export const _fnRead = _fnSaved ? 1 : 0
+export const _fnTernary = api.run !== undefined ? 1 : 0

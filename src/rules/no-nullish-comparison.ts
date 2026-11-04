@@ -971,7 +971,23 @@ const noNullishComparison: Rule.RuleModule = {
       return fixer.replaceTextRange(edit.range, isGlued ? ` ${edit.text}` : edit.text)
     }
 
+    /**
+     * Whether a check is on a function its type says is always there, as a feature test of
+     * `window.matchMedia` is. TS2774 rejects such a function as a bare condition.
+     */
+    function isAlwaysDefinedFunction(node: Node): boolean {
+      if (!env) {
+        return false
+      }
+      const type = env.checker.getTypeAtLocation(env.nodeMap.get(node))
+
+      return !type.isUnion() && type.getCallSignatures().length > 0
+    }
+
     function reportCheck(check: Check, row: 'truthy' | 'string' | 'doubleNegation'): void {
+      if (isAlwaysDefinedFunction(check.operand)) {
+        return
+      }
       const plan = planRewrite(check)
       const edit = plan.edit && canApply(plan.edit, check) ? plan.edit : undefined
       const loc = { start: check.first.loc!.start, end: check.last.loc!.end }
