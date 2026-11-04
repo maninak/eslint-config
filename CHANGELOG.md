@@ -2,6 +2,16 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
+## Unreleased
+
+### Breaking
+
+- **New checks report mistakes as errors.** They catch code a browser or runtime ignores or rejects, such as `url.protocol === 'https'`, which is never true because `URL#protocol` ends in a colon. They also report a plain number assigned to an enum, and a type that collapses to `{}`, such as `Omit` on a nullable type. `--fix` corrects the URL protocol comparison, so a branch that never ran now runs. Check those diffs. The other checks have no `--fix`, though many offer an editor suggestion.
+
+### Added
+
+- A project on TypeScript 7 now sees a `MANINAK_TS6_BRIDGE` warning saying its type-aware rules run on TypeScript 6. Nothing used to tell you. To hide the warning, set `NODE_OPTIONS=--disable-warning=MANINAK_TS6_BRIDGE`.
+
 ## 0.7.0 (2026-10-16)
 
 ### Breaking

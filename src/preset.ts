@@ -230,6 +230,10 @@ export default async function buildPreset({
           // options set
           'ts/strict-boolean-expressions': 'off',
 
+          // Type-aware additions with no fixer, so error: each report is a bug or a type hole
+          'ts/no-generated-empty-object-type': 'error',
+          'ts/no-unsafe-enum-assignment': 'error',
+
           // Type-aware additions not in antfu's defaults (all fixable, so warn)
           'ts/require-array-sort-compare': 'warn',
           'ts/prefer-readonly': 'warn',
@@ -397,6 +401,24 @@ export default async function buildPreset({
           'error',
           { checkInfinity: false, checkNaN: true },
         ],
+        // Calls and values a browser or runtime ignores or rejects, so each report is a bug
+        'unicorn/no-async-iterator-callback': 'error',
+        'unicorn/no-conflicting-constraints': 'error',
+        'unicorn/no-incomplete-accessor-override': 'error',
+        'unicorn/no-ineffective-csp-directives': 'error',
+        'unicorn/no-invalid-boolean-attribute-value': 'error',
+        'unicorn/no-invalid-dom-token': 'error',
+        'unicorn/no-invalid-integrity': 'error',
+        'unicorn/no-invalid-intl-options': 'error',
+        'unicorn/no-invalid-property-descriptor': 'error',
+        'unicorn/no-invalid-response-options': 'error',
+        'unicorn/no-invalid-style-set-property': 'error',
+        'unicorn/no-invalid-temporal-arithmetic': 'error',
+        'unicorn/no-invalid-url-protocol-comparison': 'error',
+        'unicorn/no-prevent-default-in-passive-listener': 'error',
+        'unicorn/no-unused-iterator-helper': 'error',
+        'unicorn/no-url-in-search-params': 'error',
+        'unicorn/no-using-resource-escape': 'error',
 
         /*
          * Rules from `perfectionist` follow

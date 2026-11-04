@@ -4,3 +4,10 @@
 function notAsync(): Promise<number> {
   return Promise.resolve(1)
 }
+
+// ts/no-unsafe-enum-assignment: a number assigned to a numeric enum.
+enum Direction {
+  Up,
+}
+const direction: Direction = 7 as number
+export { direction, Direction }

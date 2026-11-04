@@ -56,6 +56,8 @@ A rule that needs type information (anything checking value types, promise track
 
 Future antfu releases may shuffle rules between buckets, so when you bump, re-check that every rule we override still resolves to our value (not antfu's default) in `--print-config` output.
 
+A rule the preset enables must exist at the lowest version of its plugin that antfu's range allows, or a consumer whose lockfile sits there crashes on an unknown rule. Check the floor, not the version in this repo's lockfile.
+
 ## What to watch for when bumping TypeScript
 
 TypeScript 6 added TS5011 (explicit `rootDir` required when `outDir` is set and source paths could be ambiguous). Future majors will likely add similar emission-time constraints. If `pnpm build` fails after a TS bump, the answer is usually a small adjustment in `tsconfig.build.json`, not `tsconfig.json`.

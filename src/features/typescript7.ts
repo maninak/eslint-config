@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import nodeModule, { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isMainThread } from 'node:worker_threads'
 
 /** The npm alias this package installs TypeScript 6 under, in its `dependencies`. */
 const TYPESCRIPT6_ALIAS = 'typescript6'
@@ -12,6 +13,7 @@ const TYPESCRIPT6_ALIAS = 'typescript6'
 let isRegistered = false
 let hasWarnedBridgeMissing = false
 let hasWarnedPnp = false
+let hasWarnedBridgeActive = false
 const majorByManifestUrl = new Map<string, number>()
 
 function readTypescriptMajor(manifestUrl: string): number {
@@ -38,6 +40,23 @@ function warnBridgeMissingOnce(error: unknown): void {
       `the preset ships under "${TYPESCRIPT6_ALIAS}" could not be resolved, so type-aware ` +
       `linting runs against TypeScript 7 and typescript-eslint is likely to refuse it:`,
     error,
+  )
+}
+
+/**
+ * Says that TypeScript 6 is doing the checking, which nothing else shows at run time. Delete
+ * this along with the bridge when typescript-eslint supports TypeScript 7.1.
+ */
+function warnBridgeActiveOnce(): void {
+  // Each ESLint worker loads this module again, so only the main thread speaks
+  if (hasWarnedBridgeActive || !isMainThread) {
+    return
+  }
+  hasWarnedBridgeActive = true
+  process.emitWarning(
+    `this project is on TypeScript 7, which typescript-eslint cannot load yet, so it runs on ` +
+      `the TypeScript 6 that @maninak/eslint-config ships.`,
+    { code: 'MANINAK_TS6_BRIDGE' },
   )
 }
 
@@ -122,6 +141,7 @@ export function registerTypescript6Bridge(): void {
        */
       try {
         const resolvedPath = createRequire(import.meta.url).resolve(bridged)
+        warnBridgeActiveOnce()
         warnPnpOnce()
 
         return { url: pathToFileURL(resolvedPath).href, shortCircuit: true }

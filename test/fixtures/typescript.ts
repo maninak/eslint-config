@@ -43,3 +43,6 @@ function doSomething() {}
 function nested(a: number, b: number, c: number) {
   return a > 0 ? b > 0 ? c : -1 : 0
 }
+
+// unicorn/no-invalid-url-protocol-comparison: `URL#protocol` always ends in a colon.
+export const isSecure = new URL('https://example.com').protocol === 'https'

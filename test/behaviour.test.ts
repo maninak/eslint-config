@@ -40,6 +40,27 @@ describe('type-aware rules fire when tsconfigPath is set', () => {
   })
 })
 
+describe('some new checks report as errors', () => {
+  it('a number assigned to an enum is an error under type-aware linting', async () => {
+    const results = await lint(typeAwareFixturePath, tsOptions)
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'ts/no-unsafe-enum-assignment', severity: 2 }),
+    )
+  })
+
+  it('a URL protocol compared without its colon is an error', async () => {
+    const results = await lint(tsFixturePath)
+
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        ruleId: 'unicorn/no-invalid-url-protocol-comparison',
+        severity: 2,
+      }),
+    )
+  })
+})
+
 describe('type-aware rules auto-activate when tsconfig.json sits at cwd', () => {
   it('ts/promise-function-async fires without an explicit tsconfigPath', async () => {
     const results = await callAtDir(
