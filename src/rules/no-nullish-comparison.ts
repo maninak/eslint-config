@@ -1072,6 +1072,11 @@ const noNullishComparison: Rule.RuleModule = {
         if (outer.parent.type !== 'ExpressionStatement' && isTestPosition(outer)) {
           return
         }
+        // With no types, the operand may be a function that TS2774 rejects as a bare
+        // `&&` operand
+        if (!env && isLogical(outer.parent) && outer.parent.operator === '&&') {
+          return
+        }
         const operand = inner.argument as AstNode
         if (isInInferredPredicate(operand)) {
           return
