@@ -127,6 +127,30 @@ export async function lintAndFixRule(
 }
 
 /**
+ * Lints `fixturePath` and returns, per `ruleId` finding, the finding's source line as each of
+ * its editor suggestions would rewrite it.
+ */
+export async function lintSuggestionLines(
+  fixturePath: string,
+  ruleId: string,
+  options: Parameters<typeof maninak>[0] = {},
+): Promise<{ line: number; outputs: string[] }[]> {
+  const eslint = await getEslint(options)
+  const [result] = await eslint.lintFiles([fixturePath])
+  const source = readFileSync(fixturePath, 'utf-8')
+
+  return (result?.messages ?? [])
+    .filter((message) => message.ruleId === ruleId)
+    .map((message) => ({
+      line: message.line,
+      outputs: (message.suggestions ?? []).map(({ fix }) => {
+        const fixed = source.slice(0, fix.range[0]) + fix.text + source.slice(fix.range[1])
+        return fixed.split('\n')[message.line - 1] ?? ''
+      }),
+    }))
+}
+
+/**
  * Temporarily chdirs to `desiredCwd` (resolved relative to the maninak repo root, not to the
  * caller) for the duration of `callee`, then restores the previous cwd. Use this when a test
  * needs maninak's framework auto-detection to see specific deps in `package.json`, for

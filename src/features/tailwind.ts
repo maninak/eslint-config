@@ -256,7 +256,7 @@ export function findTailwindThemeProblem(theme: TailwindTheme): string | undefin
   ]
 
   for (const [key, value] of given) {
-    if (value === undefined) {
+    if (!value) {
       continue
     }
     const absolute = path.resolve(process.cwd(), value)
@@ -274,7 +274,7 @@ export function findTailwindThemeProblem(theme: TailwindTheme): string | undefin
    * FILE, beyond the reach of the plugin's `cwd`. A Tailwind that only a dependency installed
    * then satisfies everything except that import, and the lint dies on it.
    */
-  if (theme.entryPoint !== undefined) {
+  if (theme.entryPoint) {
     const entryPoint = path.resolve(process.cwd(), theme.entryPoint)
     if (!findTailwindInstall(path.dirname(entryPoint))) {
       const shown = path.relative(process.cwd(), entryPoint)
@@ -321,7 +321,7 @@ async function buildTailwindBlocks(
 
   const settings: Record<string, string> = { cwd: install.resolveFrom }
   for (const [key, value] of Object.entries({ entryPoint, tailwindConfig })) {
-    if (value !== undefined) {
+    if (value) {
       settings[key] = path.resolve(process.cwd(), value)
     }
   }

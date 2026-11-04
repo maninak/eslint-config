@@ -12,6 +12,7 @@ import prettierConfig from './prettier.js'
 import compactReturn from './rules/compact-return.js'
 import jsdocMaxLen from './rules/jsdoc-max-len.js'
 import jsdocOneline from './rules/jsdoc-oneline.js'
+import noNullishComparison from './rules/no-nullish-comparison.js'
 import preferConciseAsyncArrow from './rules/prefer-concise-async-arrow.js'
 import {
   getConsumerVueVersion,
@@ -278,6 +279,7 @@ export default async function buildPreset({
             'compact-return': compactReturn,
             'jsdoc-oneline': jsdocOneline,
             'jsdoc-max-len': jsdocMaxLen,
+            'no-nullish-comparison': noNullishComparison,
           },
         },
       },
@@ -366,6 +368,7 @@ export default async function buildPreset({
         // Flag `async () => { await expr }` and auto-fix to `async () => await expr`. Prettier
         // always expands block bodies to multiline. The concise form stays on one line.
         'maninak/prefer-concise-async-arrow': 'warn',
+        'maninak/no-nullish-comparison': 'warn',
         'arrow-parens': ['warn', 'always', { requireForBlockBody: true }],
         'spaced-comment': [
           'warn',

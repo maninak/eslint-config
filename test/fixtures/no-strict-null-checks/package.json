@@ -1,0 +1,8 @@
+{
+  "name": "no-strict-null-checks-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "devDependencies": {
+    "typescript": "*"
+  }
+}

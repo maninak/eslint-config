@@ -381,6 +381,39 @@ Type-checking SFC script blocks costs roughly 1.5x on a Vue-heavy tree: 60 SFCs 
 
 </details>
 
+### `null` and `undefined` checks
+
+`maninak/no-nullish-comparison` reports comparisons such as `x === undefined`, `x !== null` and `x == null`, so a check on a value that cannot be falsy reads `if (!x)`. The type of `x`, with `null` and `undefined` set aside, decides what a comparison gets:
+
+| Type of `x` | Result |
+| --- | --- |
+| Never falsy, such as an object, an array or a generic constrained to one | `--fix` writes `!x`, `Boolean(x)`, or a ternary or `&&` on `x`, in the form that keeps the behaviour and TypeScript's narrowing |
+| String | Reported with no fix. An editor suggestion offers `typeof x !== 'string'`, for when `''` is a value, and in most spots `!x`, for when `''` means missing. `x === undefined \|\| x === ''` is the exception, and `--fix` writes `!x` |
+| String mixed with an object, or number, boolean, unconstrained generic, `any`, `unknown`, `{}` | Not reported, because a falsy value may be real |
+
+A comparison is also not reported when:
+
+- `x` holds a `null` or `undefined` that the check does not cover, such as `x === null` on `Rec | null | undefined`, or holds neither of them
+- it gives its function an inferred type predicate, such as `.filter((x) => x !== undefined)`
+
+Some spots get a report with no fix, and the message says what to write. One is `const isSet = rec !== undefined` read both as a condition and as a value.
+
+The rule also reports `!!x` on any type, and `--fix` writes `x` or `Boolean(x)`. `no-extra-boolean-cast` handles a `!!x` that is the whole test.
+
+Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning.
+
+A repo with a backlog of string comparisons can stop those reports until it has converted them. Keep the `files` line, because without it the lint fails with `could not find plugin "maninak"`:
+
+```ts
+export default maninak(
+  {},
+  {
+    files: ['**/*.{ts,tsx,mts,cts,vue}'],
+    rules: { 'maninak/no-nullish-comparison': ['warn', { strings: 'off' }] },
+  },
+)
+```
+
 ### CSS
 
 Nothing else in this preset reads `.css` files: without this option they are neither linted nor formatted. [`@eslint/css`](https://github.com/eslint/css) lints them wherever the project has any CSS at all, catching what no other tool here can see: a misspelled property, a value no property accepts, a duplicated `@import` or keyframe selector, an unmatchable selector, a malformed `grid-template-areas`.

@@ -88,7 +88,7 @@ const jsdocOneline: Rule.RuleModule = {
       }
 
       const text = normalizeDescription(comment)
-      if (text === undefined) {
+      if (!text) {
         return
       }
 

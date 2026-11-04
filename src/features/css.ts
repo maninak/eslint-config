@@ -84,8 +84,7 @@ async function buildCssBlocks(
    * `@custom-variant dark (&:where(.dark, .dark *))` at parse time, taking every rule in that
    * file down with it. `tailwind-csstree` teaches the parser the dialect.
    */
-  const customSyntax =
-    dialect === undefined ? undefined : (await import('tailwind-csstree'))[dialect]
+  const customSyntax = dialect ? (await import('tailwind-csstree'))[dialect] : undefined
 
   const recommended = pluginCss.configs.recommended as { rules: Record<string, unknown> }
 
@@ -103,7 +102,7 @@ async function buildCssBlocks(
        */
       languageOptions: {
         tolerant: true,
-        ...(customSyntax === undefined ? {} : { customSyntax }),
+        ...(customSyntax ? { customSyntax } : {}),
       },
       plugins: { css: pluginCss },
       rules: {
@@ -124,7 +123,7 @@ async function buildCssBlocks(
          * still on @eslint/css 2.0.1 with tailwind-csstree 0.4.1. Revisit when either one
          * learns Tailwind's functional utilities.
          */
-        ...(customSyntax === undefined ? {} : { 'css/no-invalid-at-rules': 'off' }),
+        ...(customSyntax ? { 'css/no-invalid-at-rules': 'off' } : {}),
       },
     },
   ] as TypedFlatConfigItem[]
@@ -141,12 +140,12 @@ export async function resolveCssBlocks(
     return []
   }
   // A repo with no CSS skips the plugin load, and the scan is shared with theme detection
-  if (option === undefined && findProjectCssFiles(process.cwd()).length === 0) {
+  if (!option && findProjectCssFiles(process.cwd()).length === 0) {
     return []
   }
 
   return await buildCssBlocks(
-    option === true || option === undefined ? {} : option,
+    option === true || !option ? {} : option,
     detectTailwindCssDialect(),
   )
 }

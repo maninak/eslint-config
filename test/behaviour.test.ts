@@ -2,6 +2,7 @@ import type { LintResult } from './helpers.js'
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -9,6 +10,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { ESLint } from 'eslint'
+import typescript from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import { detectTailwindCssDialect } from '../src/features/css.js'
 import {
@@ -23,6 +26,7 @@ import {
   lint,
   lintAndFix,
   lintAndFixRule,
+  lintSuggestionLines,
   resolveRule,
 } from './helpers.js'
 
@@ -882,7 +886,7 @@ describe('maninak/jsdoc-max-len', () => {
     // The original prose line is 123 columns. After wrapping, the line carrying its opening
     // words must fit the limit. Word preservation is locked by the exact one-line and @param
     // assertions above.
-    expect(proseLine !== undefined && proseLine.length <= 95).toBe(true)
+    expect(Boolean(proseLine && proseLine.length <= 95)).toBe(true)
   })
 
   it('auto-fix reflows the paragraph rather than stranding the overflow alone', async () => {
@@ -1192,6 +1196,209 @@ describe('maninak/compact-return', () => {
   })
 })
 
+describe('maninak/no-nullish-comparison', () => {
+  const fixturePath = 'test/fixtures/no-nullish-comparison.ts'
+  const fixedPath = 'test/fixtures/no-nullish-comparison.fixed.ts'
+  const ruleId = 'maninak/no-nullish-comparison'
+
+  /** The `@case` names of `file` that hold at least one finding of this rule. */
+  function listCasesWithFindings(file: string, results: LintResult[]): string[] {
+    const { caseHasViolation } = createCaseHelpers(file, ruleId)
+    const names = [...readFileSync(file, 'utf-8').matchAll(/@case (\S+)/g)].map(
+      (match) => match[1]!,
+    )
+
+    return names.filter((name) => caseHasViolation(results, name))
+  }
+
+  it('rewrites the fixture to the exact expected output', async () => {
+    const fixed = await lintAndFixRule(fixturePath, ruleId, tsOptions)
+
+    expect(fixed).toBe(readFileSync(fixedPath, 'utf-8'))
+  })
+
+  it('reaches a fixed point (a second fix pass changes nothing)', async () => {
+    const refixed = await lintAndFixRule(fixedPath, ruleId, tsOptions)
+
+    expect(refixed).toBe(readFileSync(fixedPath, 'utf-8'))
+  })
+
+  it('leaves both the fixture and its fixed form typechecking', () => {
+    const program = typescript.createProgram([fixturePath, fixedPath], {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+      target: typescript.ScriptTarget.ES2022,
+      module: typescript.ModuleKind.ESNext,
+      moduleResolution: typescript.ModuleResolutionKind.Bundler,
+    })
+    const errors = typescript
+      .getPreEmitDiagnostics(program)
+      .map((diagnostic) =>
+        typescript.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+      )
+
+    expect(errors).toEqual([])
+  })
+
+  it('leaves findings only on what a person must pick, and on no silent case', async () => {
+    const results = await lint(fixedPath, tsOptions)
+
+    expect(listCasesWithFindings(fixedPath, results)).toEqual([
+      'value-chain-rest-reads-not-boolean',
+      'saved-chain-narrows-into-a-value',
+      'saved-chain-used-as-value',
+      'saved-chain-read-as-value',
+      'saved-chain-exported',
+      'saved-single-condition',
+      'narrowing-positions',
+      'strings',
+      'string-loose-empty',
+      'string-open-template',
+      'double-negation',
+      'operand-forms',
+      'boolean-shadowed',
+      'statement-would-join-the-line-above',
+      'comment-inside',
+    ])
+  })
+
+  it('leaves a `!!x` that is the whole test to no-extra-boolean-cast', async () => {
+    const { getCaseArea } = createCaseHelpers(fixturePath, ruleId)
+    const { start, end } = getCaseArea('double-negation-owned-by-another-rule')
+    const results = await lint(fixturePath, tsOptions)
+    const onCase = results
+      .filter(({ line }) => line >= start && line <= end)
+      .map((finding) => finding.ruleId)
+
+    expect(onCase).toEqual(['no-extra-boolean-cast'])
+  })
+
+  it('offers a string both suggestions, or `typeof` alone where truthiness has no safe form', async () => {
+    const findings = await lintSuggestionLines(fixturePath, ruleId, tsOptions)
+    const { start, end } = createCaseHelpers(fixturePath, ruleId).getCaseArea('strings')
+    const outputs = findings
+      .filter(({ line }) => line >= start && line <= end)
+      .map((finding) => finding.outputs)
+
+    expect(outputs).toEqual([
+      [
+        'export const _stringTest = name ? name.length : 0',
+        "export const _stringTest = typeof name !== 'string' ? 0 : name.length",
+      ],
+      [
+        'export const _brandTest = rid ? rid.length : 0',
+        "export const _brandTest = typeof rid === 'string' ? rid.length : 0",
+      ],
+      ["export const _stringSaved = typeof name === 'string'"],
+      ["export const _stringReads = { kept: typeof name === 'string' && name.length }"],
+    ])
+  })
+
+  it('`strings: off` stops the string reports and keeps the exact empty-string fix', async () => {
+    const config = await maninak(tsOptions, {
+      files: ['**/*.ts', '**/*.vue'],
+      rules: { [ruleId]: ['warn', { strings: 'off' }] },
+    })
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: config,
+      fix: (message) => message.ruleId === ruleId,
+    })
+    const [result] = await eslint.lintFiles([fixturePath])
+    const reported = (result?.messages ?? []).filter((message) => message.ruleId === ruleId)
+    const { start, end } = createCaseHelpers(fixturePath, ruleId).getCaseArea('strings')
+
+    expect(reported.filter(({ line }) => line >= start && line <= end)).toEqual([])
+    expect(result?.output).toContain('export const _empty = name ? name.length : 0')
+  })
+
+  /** Lints the fixture's `index.ts` from inside `fixtureDir`. */
+  async function lintInsideFixture(fixtureDir: string): Promise<LintResult[]> {
+    return await callAtDir(fixtureDir, async () => {
+      const config = await maninak()
+      const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: config })
+      const [result] = await eslint.lintFiles(['index.ts'])
+
+      return (result?.messages ?? []).map((message) => ({
+        ruleId: message.ruleId,
+        severity: message.severity,
+        line: message.line,
+        message: message.message,
+      }))
+    })
+  }
+
+  it.each([
+    { fixtureDir: 'test/fixtures/no-type-info', why: 'type-aware linting is off' },
+    { fixtureDir: 'test/fixtures/no-strict-null-checks', why: '"strictNullChecks" is off' },
+    { fixtureDir: 'test/fixtures/strict-false', why: '"strictNullChecks" is off' },
+  ])('skips comparisons and says so once in $fixtureDir', async ({ fixtureDir, why }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    try {
+      const results = await lintInsideFixture(fixtureDir)
+      const warnings = warn.mock.calls.filter(([text]) => String(text).includes(ruleId))
+
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]?.[0]).toContain(why)
+      expect(listCasesWithFindings(`${fixtureDir}/index.ts`, results)).toEqual([
+        'double-negation-still-runs',
+      ])
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('reads a tsconfig with no `strict` key as strict on TypeScript 6', async () => {
+    const fixtureDir = 'test/fixtures/no-strict-key'
+    const results = await lintInsideFixture(fixtureDir)
+
+    expect(listCasesWithFindings(`${fixtureDir}/index.ts`, results)).toContain(
+      'comparison-reported',
+    )
+  })
+
+  it('lets a consumer silence that warning only by turning the rule off for every file', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    try {
+      function readWarnings(): unknown[] {
+        return warn.mock.calls.filter(([text]) => String(text).includes(ruleId))
+      }
+
+      await callAtDir(
+        'test/fixtures/no-type-info',
+        async () => await maninak({}, { rules: { [ruleId]: 'off' } }),
+      )
+
+      expect(readWarnings()).toEqual([])
+
+      await callAtDir(
+        'test/fixtures/no-type-info',
+        async () => await maninak({}, { files: ['**/*.test.ts'], rules: { [ruleId]: 'off' } }),
+      )
+
+      expect(readWarnings()).toHaveLength(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('counts a `<script setup>` template reference as not a condition', async () => {
+    const fixed = await callAtDir(
+      'test/fixtures/vue-type-aware',
+      async () => await lintAndFixRule('NullishSaved.vue', ruleId),
+    )
+
+    expect(fixed).toContain('const isShown = Boolean(rec && rec.active)')
+    expect(fixed).toContain('const isLinked = rec !== undefined && rec.active')
+    expect(fixed).toContain('const isCounted = rec && rec.active')
+    expect(fixed).toContain('{{ rec === undefined }}')
+  })
+})
+
 describe('vue version-gated rules fire on the right constructs', () => {
   async function lintVueFile(file: string): Promise<Awaited<ReturnType<typeof lint>>> {
     return await callAtDir('test/fixtures/vue-project', async () => await lint(file))
@@ -1296,7 +1503,7 @@ describe('tailwind rules find the project entry point for themselves', () => {
       )
 
       expect(severity?.[0]).toBe('warn')
-      expect(warn).not.toHaveBeenCalled()
+      expect(warn.mock.calls.filter(([text]) => String(text).includes('Tailwind'))).toEqual([])
     } finally {
       warn.mockRestore()
     }
@@ -1592,7 +1799,7 @@ describe('css files are linted, which nothing in this preset did before', () => 
       async () => await lint('custom-media.css'),
     )
 
-    expect(results.filter((finding) => finding.ruleId === null)).toEqual([])
+    expect(results.filter((finding) => !finding.ruleId)).toEqual([])
     expect(results).toContainEqual(
       expect.objectContaining({ ruleId: 'css/no-invalid-properties' }),
     )
@@ -1688,7 +1895,7 @@ describe('css linting understands tailwind, whose at-rules are not css', () => {
       async () => await lint('main.css', { tailwind: false }),
     )
 
-    expect(results.filter((finding) => finding.ruleId === null)).toEqual([])
+    expect(results.filter((finding) => !finding.ruleId)).toEqual([])
     expect(results).toContainEqual(expect.objectContaining({ ruleId: 'css/no-important' }))
   })
 
@@ -2038,7 +2245,7 @@ describe('a framework file is left alone where that framework is off', () => {
     )
 
     const failures = results.filter(
-      (result) => result.ruleId === null && !result.message.startsWith('File ignored'),
+      (result) => !result.ruleId && !result.message.startsWith('File ignored'),
     )
 
     expect(failures).toEqual([])

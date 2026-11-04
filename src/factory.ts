@@ -1,5 +1,6 @@
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import type { ManinakOptions } from './options.js'
+import { isMainThread } from 'node:worker_threads'
 import antfu, { GLOB_TS, GLOB_TSX, GLOB_VUE } from '@antfu/eslint-config'
 import { merge } from 'ts-deepmerge'
 import { resolveCssBlocks } from './features/css.js'
@@ -23,6 +24,32 @@ import buildPreset from './preset.js'
 import { buildScriptGlobs, isInConsumerDeps } from './utils.js'
 
 export type { ManinakExtraOptions, ManinakOptions } from './options.js'
+
+/**
+ * Says that `maninak/no-nullish-comparison` cannot judge comparisons in this repo, since it
+ * would otherwise pass them with no sign that anything was skipped.
+ */
+function warnWhenTypeInfoIsOff(
+  configs: TypedFlatConfigItem[],
+  tsconfigPaths: string[] | undefined,
+): void {
+  // ESLint workers load this config again, and a user's `off` for every file means they know
+  const isOff = configs.some((block) => {
+    const entry = block.rules?.['maninak/no-nullish-comparison']
+    const severity = Array.isArray(entry) ? (entry[0] as unknown) : entry
+
+    return !block.files && (severity === 'off' || severity === 0)
+  })
+  if (isMainThread && !isOff && !tsconfigPaths) {
+    console.warn(
+      `[@maninak/eslint-config] maninak/no-nullish-comparison skips null and undefined ` +
+        `comparisons here, because type-aware linting is off ("typescript: false" was passed, ` +
+        `or no typescript.tsconfigPath was given and either the lint root has no ` +
+        `tsconfig.json or no package in the workspace declares "typescript"). It still checks ` +
+        `\`!!x\`. Set the rule to "off" to silence this.`,
+    )
+  }
+}
 
 /**
  * Build the final ESLint flat config array using the maninak preset.
@@ -163,7 +190,7 @@ export async function maninak(
         `was passed, or no "vue" or "nuxt" dependency was detected), so there are no .vue ` +
         `files to lint type-aware. The option is being ignored.`,
     )
-  } else if (vueTypeAwareRequested && tsconfigPaths === undefined) {
+  } else if (vueTypeAwareRequested && !tsconfigPaths) {
     console.warn(
       `[@maninak/eslint-config] vueTypeAware is on, but type-aware linting is off ` +
         `("typescript: false" was passed, or no typescript.tsconfigPath was given and either ` +
@@ -176,9 +203,9 @@ export async function maninak(
    * rules it out. Carrying the paths themselves keeps them narrowed at their later uses.
    */
   const typeAwarePaths =
-    vueTypeAware && vueEnabled && tsconfigPaths !== undefined ? tsconfigPaths : undefined
-  let typeAwareVue = typeAwarePaths !== undefined
-  if (typeAwarePaths !== undefined) {
+    vueTypeAware && vueEnabled && tsconfigPaths ? tsconfigPaths : undefined
+  let typeAwareVue = Boolean(typeAwarePaths)
+  if (typeAwarePaths) {
     const problem = await findVueTypeAwareProblem(typeAwarePaths)
     if (problem) {
       if (vueTypeAwareRequested) {
@@ -213,6 +240,8 @@ export async function maninak(
     ...userConfigs,
   )
 
+  warnWhenTypeInfoIsOff(configs, tsconfigPaths)
+
   dedupePluginRegistrations(configs)
   if (vueEnabled) {
     restoreUnicornRulesOnVue(configs)
@@ -222,7 +251,7 @@ export async function maninak(
   }
 
   // Runs before the legacy switch below so both passes agree on which project mode is active
-  if (typeAwareVue && typeAwarePaths !== undefined) {
+  if (typeAwareVue && typeAwarePaths) {
     giveVueBlockATypeScriptProject(configs, typeAwarePaths[0]!)
   }
 

@@ -8,5 +8,10 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["type-aware.ts", "typescript.ts"]
+  "include": [
+    "type-aware.ts",
+    "typescript.ts",
+    "no-nullish-comparison.ts",
+    "no-nullish-comparison.fixed.ts"
+  ]
 }

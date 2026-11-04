@@ -6,6 +6,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Breaking
 
+- **Checks against `null` and `undefined` now warn, so a lint with `--max-warnings 0` fails until they are handled.** `--fix` rewrites those where the behaviour stays the same, such as `x === undefined` on an object to `!x`, and `!!x` to `Boolean(x)` ([details](./README.md#null-and-undefined-checks)). A check on a string gets editor suggestions and no fix, because `''` behaves differently. Numbers, booleans and unconstrained generics are left alone. With type-aware linting or `strictNullChecks` off, only `!!x` is checked and the lint prints a warning saying so. A repo with a backlog of string checks can stop those reports by passing `{ files: ['**/*.{ts,tsx,mts,cts,vue}'], rules: { 'maninak/no-nullish-comparison': ['warn', { strings: 'off' }] } }` as the second argument to `maninak()`.
 - **New checks report mistakes as errors.** They catch code a browser or runtime ignores or rejects, such as `url.protocol === 'https'`, which is never true because `URL#protocol` ends in a colon. They also report a plain number assigned to an enum, and a type that collapses to `{}`, such as `Omit` on a nullable type. `--fix` corrects the URL protocol comparison, so a branch that never ran now runs. Check those diffs. The other checks have no `--fix`, though many offer an editor suggestion.
 
 ### Added

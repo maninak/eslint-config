@@ -70,7 +70,7 @@ const jsdocMaxLen: Rule.RuleModule = {
 
       for (let i = 0; i < parts.length; i += 2) {
         const word = parts[i]
-        if (word === undefined || word === '') {
+        if (!word) {
           continue
         }
         if (current === '') {
@@ -111,7 +111,7 @@ const jsdocMaxLen: Rule.RuleModule = {
       const line = comment.loc?.start.line ?? 0
       const column = comment.loc?.start.column ?? 0
       const lineText = src.lines[line - 1]
-      if (lineText === undefined || lineText.length <= max) {
+      if (!lineText || lineText.length <= max) {
         return
       }
       // Only rewrite a comment that starts its own line, since injecting breaks into a code
@@ -193,7 +193,7 @@ const jsdocMaxLen: Rule.RuleModule = {
 
       for (let ln = startLine; ln <= endLine; ln++) {
         const lineText = src.lines[ln - 1]
-        if (lineText === undefined) {
+        if (!lineText) {
           continue
         }
 

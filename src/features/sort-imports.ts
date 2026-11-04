@@ -121,16 +121,16 @@ export function buildSortImportsBlock(
 
     const { after, before, ...rest } = group
     const target = after ?? before
-    if (target !== undefined) {
+    if (typeof target === 'string') {
       const index = findGroupIndex(groups, target)
       if (index === -1) {
         throw new Error(
           `[@maninak/eslint-config] sortImports: custom group "${group.groupName}" asks to be ` +
-            `placed ${after !== undefined ? 'after' : 'before'} "${target}", which is not one ` +
+            `placed ${typeof after === 'string' ? 'after' : 'before'} "${target}", which is not one ` +
             `of the preset's import groups.`,
         )
       }
-      groups.splice(after !== undefined ? index + 1 : index, 0, group.groupName)
+      groups.splice(typeof after === 'string' ? index + 1 : index, 0, group.groupName)
     } else {
       // With no placement the group goes just before `unknown`, the catch-all that stays last
       const fallback = findGroupIndex(groups, 'unknown')
