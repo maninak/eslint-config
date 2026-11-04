@@ -46,7 +46,7 @@ function warnWhenTypeInfoIsOff(
         `comparisons here, because type-aware linting is off ("typescript: false" was passed, ` +
         `or no typescript.tsconfigPath was given and either the lint root has no ` +
         `tsconfig.json or no package in the workspace declares "typescript"). It still checks ` +
-        `\`!!x\`. Set the rule to "off" to silence this.`,
+        `a \`!!x\` outside \`&&\` and \`||\`. Set the rule to "off" to silence this.`,
     )
   }
 }

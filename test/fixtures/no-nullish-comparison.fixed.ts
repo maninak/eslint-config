@@ -360,4 +360,10 @@ export const _commented = rec /* why */ === undefined
 declare const api: { run: () => boolean }
 const _fnSaved = !!api.run && now === 5
 export const _fnRead = _fnSaved ? 1 : 0
-export const _fnTernary = api.run !== undefined ? 1 : 0
+declare const eitherFn: (() => void) | ((a: number) => void)
+export const _fnUnion = !!eitherFn && now === 5 ? 1 : 0
+declare const job: Promise<number>
+export const _promiseChain = !!job && now === 5 ? 1 : 0
+declare const maybeJob: Promise<number> | undefined
+export const _maybePromiseChain = maybeJob && now === 5 ? 1 : 0
+export const _fnLone = Boolean(api.run)

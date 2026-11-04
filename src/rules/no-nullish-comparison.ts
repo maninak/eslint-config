@@ -101,7 +101,7 @@ function warnStrictNullChecksOff(options: tsModule.CompilerOptions): void {
   console.warn(
     `[@maninak/eslint-config] maninak/no-nullish-comparison skips null and undefined ` +
       `comparisons in the files of "${tsconfig}", because "strictNullChecks" is off there. It ` +
-      `still checks \`!!x\`. Set the rule to "off" to silence this.`,
+      `still checks a \`!!x\` outside \`&&\` and \`||\`. Set the rule to "off" to silence this.`,
   )
 }
 
@@ -328,9 +328,9 @@ function isPureReference(node: Node): boolean {
  * - holds a nullish value the check does not cover, or neither value: unreported, because
  *   truthiness would match more than the check does
  *
- * `!!x` needs no types. A function whose type predicate is inferred keeps its checks, because
- * the predicate exists only through them. The `strings` option set to `'off'` stops the string
- * reports, for a repo with a backlog.
+ * `!!x` needs no types, but stays with none in a logical chain. A function whose type
+ * predicate is inferred keeps its checks, because the predicate exists only through them. The
+ * `strings` option set to `'off'` stops the string reports, for a repo with a backlog.
  */
 const noNullishComparison: Rule.RuleModule = {
   meta: {
@@ -972,22 +972,20 @@ const noNullishComparison: Rule.RuleModule = {
     }
 
     /**
-     * Whether a check is on a function its type says is always there, as a feature test of
-     * `window.matchMedia` is. TS2774 rejects such a function as a bare condition.
+     * Whether TypeScript rejects `x` as a bare operand of a logical chain, which TS2774 and
+     * TS2801 do for a function or a promise its type says is always there, as a feature test
+     * of `window.matchMedia` is. With no types, `x` may be either.
      */
-    function isAlwaysDefinedFunction(node: Node): boolean {
+    function isRejectedAsBareOperand(node: Node): boolean {
       if (!env) {
-        return false
+        return true
       }
       const type = env.checker.getTypeAtLocation(env.nodeMap.get(node))
 
-      return !type.isUnion() && type.getCallSignatures().length > 0
+      return type.getCallSignatures().length > 0 || Boolean(type.getProperty('then'))
     }
 
     function reportCheck(check: Check, row: 'truthy' | 'string' | 'doubleNegation'): void {
-      if (isAlwaysDefinedFunction(check.operand)) {
-        return
-      }
       const plan = planRewrite(check)
       const edit = plan.edit && canApply(plan.edit, check) ? plan.edit : undefined
       const loc = { start: check.first.loc!.start, end: check.last.loc!.end }
@@ -1072,13 +1070,11 @@ const noNullishComparison: Rule.RuleModule = {
         if (outer.parent.type !== 'ExpressionStatement' && isTestPosition(outer)) {
           return
         }
-        // With no types, the operand may be a function that TS2774 rejects as a bare
-        // `&&` operand
-        if (!env && isLogical(outer.parent) && outer.parent.operator === '&&') {
-          return
-        }
         const operand = inner.argument as AstNode
-        if (isInInferredPredicate(operand)) {
+        if (
+          isInInferredPredicate(operand) ||
+          (isLogical(outer.parent) && isRejectedAsBareOperand(operand))
+        ) {
           return
         }
         reportCheck(

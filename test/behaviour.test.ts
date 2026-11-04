@@ -1492,17 +1492,22 @@ describe('maninak/no-nullish-comparison', () => {
     ])
   })
 
-  it('with no types, leaves `!!x && y` alone and still fixes a lone `!!x`', async () => {
+  it('with no types, leaves `!!x` in a logical chain alone and still fixes a lone `!!x`', async () => {
     const eslint = new ESLint({
       overrideConfigFile: true,
       overrideConfig: [{ plugins: { maninak: maninakPlugin }, rules: { [ruleId]: 'warn' } }],
       fix: true,
     })
-    const code = 'export const a = !!window.matchMedia && 1\nexport const b = !!window\n'
+    const code =
+      'export const a = !!window.matchMedia && 1\n' +
+      'export const b = !!window.matchMedia || 1\n' +
+      'export const c = !!window\n'
     const [result] = await eslint.lintText(code, { filePath: 'file.js' })
 
     expect(result!.output).toBe(
-      'export const a = !!window.matchMedia && 1\nexport const b = Boolean(window)\n',
+      'export const a = !!window.matchMedia && 1\n' +
+        'export const b = !!window.matchMedia || 1\n' +
+        'export const c = Boolean(window)\n',
     )
   })
 
