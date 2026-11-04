@@ -47,7 +47,7 @@ Two things make this package unusual.
 
 ## What to watch for when bumping `@antfu/eslint-config`
 
-The trap is the type-aware split. Antfu v9 keeps two separate config blocks for TypeScript:
+The trap is the type-aware split. Antfu keeps two separate config blocks for TypeScript:
 
 - `antfu/typescript/rules` reads overrides from `typescript.overrides` and applies to every TS file
 - `antfu/typescript/rules-type-aware` reads from `typescript.overridesTypeAware` and applies only when the consumer passes `tsconfigPath`
