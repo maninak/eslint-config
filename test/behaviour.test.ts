@@ -20,6 +20,7 @@ import {
   resolveTailwindInstall,
 } from '../src/features/tailwind.js'
 import maninak from '../src/index.js'
+import { maninakPlugin } from '../src/plugin.js'
 import {
   callAtDir,
   createCaseHelpers,
@@ -2523,5 +2524,107 @@ describe('TOML files lint without prettier parse failures', () => {
     const results = await lint('test/fixtures/comment-spacing.ts')
 
     expect(results).toContainEqual(expect.objectContaining({ ruleId: 'spaced-comment' }))
+  })
+})
+
+describe('maninak/file-header-max-lines', () => {
+  const ruleId = 'maninak/file-header-max-lines'
+  const long = '// one\n// two\n// three\n// four\n'
+
+  /** The lines holding a finding of the rule on `code`, under a cap of 3. */
+  async function listReportedLines(code: string): Promise<number[]> {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [{ plugins: { maninak: maninakPlugin }, rules: { [ruleId]: 'warn' } }],
+    })
+    const [result] = await eslint.lintText(code, { filePath: 'file.js' })
+
+    return result!.messages.map((message) => message.line)
+  }
+
+  it.each([
+    ['a long block at the top', '/*\n * one\n * two\n * three\n * four\n */\n\nlet a\n', [1]],
+    ['a long header after imports', `import a from 'a'\n\n${long}\nlet b = a\n`, [3]],
+    ['a long header after a directive prologue', `'use client'\n\n${long}\nlet a\n`, [3]],
+    ['a long header below a shebang', `#!/usr/bin/env node\n${long}\nlet a\n`, [2]],
+    ['a long header below a directive', `// eslint-disable no-var\n${long}\nvar a\n`, [2]],
+    ['a long comment-only file', long, [1]],
+    ['each run past the cap', `// note\n\n${long}\n${long}\nlet a\n`, [3, 8]],
+    ['a long run ending in a directive', `${long}// eslint-disable no-var\n\nvar a\n`, [1]],
+    [
+      'a run counted without its directive',
+      `// one\n// @see x\n// two\n// three\n\nlet a\n`,
+      [],
+    ],
+    ['a ruler, which is no text', '// =====\n// one\n// two\n// =====\n\nlet a\n', []],
+    [
+      'a long header between a prologue and imports',
+      `'use client'\n\n${long}\nimport a from 'a'\n\nlet b = a\n`,
+      [3],
+    ],
+    ['exactly the cap', '// one\n// two\n// three\n\nlet a\n', []],
+    [
+      'a block whose borders and blank lines put it at the cap',
+      '/*\n * one\n *\n * two\n * three\n */\n\nlet a\n',
+      [],
+    ],
+    ['a comment with no blank line below', `${long}let a\n`, []],
+    ['a `/*!` banner', '/*!\n * one\n * two\n * three\n * four\n */\n\nlet a\n', []],
+    ['a `/**` block', '/**\n * one\n * two\n * three\n * four\n */\n\nlet a\n', []],
+    ['a comment inside the code', `let a\n\n${long}\nlet b\n`, []],
+    ['a comment trailing an import', `import a from 'a' // one\n\nlet b = a\n`, []],
+    [
+      'a disabled header',
+      `// eslint-disable-next-line ${ruleId} -- why\n${long}\nlet a\n`,
+      [],
+    ],
+  ])('%s', async (_name, code, lines) => {
+    expect(await listReportedLines(code)).toEqual(lines)
+  })
+
+  it('finds headers under the TypeScript parser, past a call that is no prologue', async () => {
+    const results = await lint('test/fixtures/file-header-max-lines.ts')
+    const lines = results.filter((result) => result.ruleId === ruleId).map(({ line }) => line)
+
+    expect(lines).toEqual([3])
+  })
+
+  it('finds a header at the top of a Vue script', async () => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('FileHeader.vue'),
+    )
+    const lines = results.filter((result) => result.ruleId === ruleId).map(({ line }) => line)
+
+    expect(lines).toEqual([2])
+  })
+
+  it('takes the cap from the README recipe, in a repo with JSON and no Vue', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: await maninak({}, { rules: { [ruleId]: ['warn', { max: 4 }] } }),
+    })
+    const results = await eslint.lintFiles([
+      'test/fixtures/file-header-max-lines.ts',
+      'package.json',
+    ])
+    const [snippet] = await eslint.lintText('```vue\n<template><div /></template>\n```\n', {
+      filePath: 'test/fixtures/snippet.md',
+    })
+    const rules = results.flatMap((result) => result.messages.map((message) => message.ruleId))
+
+    expect(results).toHaveLength(2)
+    expect(rules).not.toContain(ruleId)
+    expect(snippet!.fatalErrorCount).toBe(0)
+  })
+
+  it('skips a snippet in Markdown', async () => {
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: await maninak() })
+    const [result] = await eslint.lintText(`\`\`\`js\n${long}\nlet a\n\`\`\`\n`, {
+      filePath: 'test/fixtures/snippet.md',
+    })
+    const rules = result!.messages.map((message) => message.ruleId)
+
+    expect(rules).not.toContain(ruleId)
   })
 })

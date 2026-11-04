@@ -2,6 +2,7 @@ import type { ESLint } from 'eslint'
 import commentFormat from './rules/comment-format.js'
 import compactReturn from './rules/compact-return.js'
 import cssCommentFormat from './rules/css-comment-format.js'
+import fileHeaderMaxLines from './rules/file-header-max-lines.js'
 import jsdocMaxLen from './rules/jsdoc-max-len.js'
 import jsdocOneline from './rules/jsdoc-oneline.js'
 import noNullishComparison from './rules/no-nullish-comparison.js'
@@ -17,6 +18,7 @@ export const maninakPlugin: ESLint.Plugin = {
     'compact-return': compactReturn,
     'comment-format': commentFormat,
     'css-comment-format': cssCommentFormat,
+    'file-header-max-lines': fileHeaderMaxLines,
     'jsdoc-oneline': jsdocOneline,
     'jsdoc-max-len': jsdocMaxLen,
     'no-nullish-comparison': noNullishComparison,

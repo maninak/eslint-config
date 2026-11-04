@@ -401,6 +401,11 @@ export function isLineDirective(value: string): boolean {
   return isCommentDirective(value, true)
 }
 
+/** Whether a block comment is a directive, which stays as written. */
+export function isBlockDirective(value: string): boolean {
+  return isCommentDirective(value, false)
+}
+
 /** Whether a line comment stays out of every report, as `///` and a source map URL do. */
 export function isIgnoredLineComment(value: string): boolean {
   return value.startsWith('/') || SOURCE_MAP.test(value.trimStart())

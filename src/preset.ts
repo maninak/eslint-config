@@ -255,6 +255,8 @@ export default async function buildPreset({
         'import/consistent-type-specifier-style': 'off',
       },
     },
+    // Registered for every file, because a consumer's `rules` block with no `files` needs it
+    { plugins: { maninak: maninakPlugin } },
     {
       /*
        * Every rule below reads a JavaScript AST or comment syntax, so the block is limited to
@@ -446,6 +448,7 @@ export default async function buildPreset({
         // `/**` belongs to the two rules above, and this one owns the other forms in scripts
         // and `.vue`
         'maninak/comment-format': ['warn', { maxColumns: printWidth }],
+        'maninak/file-header-max-lines': 'warn',
         // It conflicts with prettier, and `curly: 'all'` owns braceless ifs
         'antfu/if-newline': 'off',
         'antfu/import-dedupe': 'warn',

@@ -402,13 +402,12 @@ The rule also reports `!!x` on any type, and `--fix` writes `x` or `Boolean(x)`.
 
 Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning.
 
-A repo with a backlog of string comparisons can stop those reports until it has converted them. Keep the `files` line, because without it the lint fails with `could not find plugin "maninak"`:
+A repo with a backlog of string comparisons can stop those reports until it has converted them:
 
 ```ts
 export default maninak(
   {},
   {
-    files: ['**/*.{ts,tsx,mts,cts,vue}'],
     rules: { 'maninak/no-nullish-comparison': ['warn', { strings: 'off' }] },
   },
 )
@@ -424,7 +423,9 @@ A multi-line `/* */` block takes the `/*`, ` * text`, ` */` shape. A block with 
 
 `/*!` banners and directives such as `eslint-disable` or `@ts-expect-error` stay as written. A long line that cannot wrap safely, such as a directive, a comment after code or a line that looks like code, gets a warning to shorten it by hand. A line holding a word too long for any line, such as a URL, gets no wrap and no warning.
 
-To turn the rules off, pass `{ rules: { 'maninak/comment-format': 'off' } }` and `{ files: ['**/*.css'], rules: { 'maninak/css-comment-format': 'off' } }` as the second and third arguments to `maninak()`, with `{}` first if you set no options. With `css: false`, leave out the `.css` object, because its `files` glob makes ESLint parse those files as JavaScript.
+`maninak/file-header-max-lines` warns on a file header past 3 lines of text, and shortening it is up to you. A header is a comment at the top of a file or right after its imports, with a blank line below it. `/*!`, `/**`, shebangs and directives don't count, so licence text goes in `/*!`. Snippets in Markdown are skipped. To change the cap or turn the rule off, pass `{ rules: { 'maninak/file-header-max-lines': ['warn', { max: 5 }] } }` or `'off'` as the second argument to `maninak()`. A disable comment whose reason would pass `printWidth` goes in a block, with `/* eslint-disable-next-line maninak/file-header-max-lines` on one line and `-- why */` on the next.
+
+To turn the comment-format rules off, pass `{ rules: { 'maninak/comment-format': 'off' } }` and `{ files: ['**/*.css'], rules: { 'maninak/css-comment-format': 'off' } }` as the second and third arguments to `maninak()`, with `{}` first if you set no options. With `css: false`, leave out the `.css` object, because its `files` glob makes ESLint parse those files as JavaScript.
 
 ### CSS
 
