@@ -398,9 +398,9 @@ A comparison is also not reported when:
 
 Some spots get a report with no fix, and the message says what to write. One is `const isSet = rec !== undefined` read both as a condition and as a value.
 
-The rule also reports `!!x` on any type, and `--fix` writes `x` or `Boolean(x)`. `no-extra-boolean-cast` handles a `!!x` that is the whole test.
+The rule also reports `!!x`, and `--fix` writes `x` or `Boolean(x)`. `no-extra-boolean-cast` handles a `!!x` that is the whole test. A `!!x` beside `&&` or `||` is not reported when `x` is a function or promise that is always defined, because TypeScript can reject the bare form (TS2774, TS2801). A `!!x` in a function whose type predicate is inferred is not reported either.
 
-Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning.
+Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning. All of these files also skip a `!!x` beside `&&` or `||`, because the rule cannot tell whether `x` is a function.
 
 A repo with a backlog of string comparisons can stop those reports until it has converted them:
 
