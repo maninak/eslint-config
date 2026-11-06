@@ -45,7 +45,7 @@ describe('type-aware rules fire when tsconfigPath is set', () => {
   })
 })
 
-describe('some new checks report as errors', () => {
+describe('a check with no fix errors and a fixable one warns', () => {
   it('a number assigned to an enum is an error under type-aware linting', async () => {
     const results = await lint(typeAwareFixturePath, tsOptions)
 
@@ -54,13 +54,13 @@ describe('some new checks report as errors', () => {
     )
   })
 
-  it('a URL protocol compared without its colon is an error', async () => {
+  it('a URL protocol compared without its colon warns, because --fix corrects it', async () => {
     const results = await lint(tsFixturePath)
 
     expect(results).toContainEqual(
       expect.objectContaining({
         ruleId: 'unicorn/no-invalid-url-protocol-comparison',
-        severity: 2,
+        severity: 1,
       }),
     )
   })

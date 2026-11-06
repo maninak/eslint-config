@@ -230,7 +230,7 @@ export default async function buildPreset({
           'ts/no-generated-empty-object-type': 'error',
           'ts/no-unsafe-enum-assignment': 'error',
 
-          // Type-aware additions not in antfu's defaults (all fixable, so warn)
+          // Type-aware additions not in antfu's defaults, which warn
           'ts/require-array-sort-compare': 'warn',
           'ts/prefer-readonly': 'warn',
           'ts/no-unnecessary-qualifier': 'warn',
@@ -387,11 +387,11 @@ export default async function buildPreset({
          */
         // antfu inherits unicorn's default `checkNaN: false`. This sets it, so a bare `NaN`
         // reports too.
-        'unicorn/prefer-number-properties': [
-          'error',
-          { checkInfinity: false, checkNaN: true },
-        ],
-        // Calls and values a browser or runtime ignores or rejects, so each report is a bug
+        'unicorn/prefer-number-properties': ['warn', { checkInfinity: false, checkNaN: true }],
+        // `--fix` corrects a protocol compared without its colon, so it warns
+        'unicorn/no-invalid-url-protocol-comparison': 'warn',
+        // Calls and values a browser or runtime ignores or rejects, with no fix, so each is an
+        // error
         'unicorn/no-async-iterator-callback': 'error',
         'unicorn/no-conflicting-constraints': 'error',
         'unicorn/no-incomplete-accessor-override': 'error',
@@ -404,7 +404,6 @@ export default async function buildPreset({
         'unicorn/no-invalid-response-options': 'error',
         'unicorn/no-invalid-style-set-property': 'error',
         'unicorn/no-invalid-temporal-arithmetic': 'error',
-        'unicorn/no-invalid-url-protocol-comparison': 'error',
         'unicorn/no-prevent-default-in-passive-listener': 'error',
         'unicorn/no-unused-iterator-helper': 'error',
         'unicorn/no-url-in-search-params': 'error',
@@ -570,9 +569,6 @@ export default async function buildPreset({
               'vue-scoped-css/no-unused-selector': 'off',
               'vue-scoped-css/no-deprecated-v-enter-v-leave-class': 'error',
               'vue-scoped-css/require-selector-used-inside': 'warn',
-              'vue-scoped-css/v-deep-pseudo-style': 'error',
-              'vue-scoped-css/v-global-pseudo-style': 'error',
-              'vue-scoped-css/v-slotted-pseudo-style': 'error',
             },
           },
         ] satisfies TypedFlatConfigItem[])
