@@ -248,7 +248,9 @@ export async function maninak(
   warnWhenTypeInfoIsOff(configs, tsconfigPaths)
 
   dedupePluginRegistrations(configs)
-  keepEarlierRulesOverNuxt(configs)
+  if (nuxtConfigs.length > 0) {
+    keepEarlierRulesOverNuxt(configs)
+  }
   // Before the unicorn mirror below, so the rules it copies onto `.vue` carry the new severity
   warnOnFixableAntfuErrors(configs, resolvedOptions)
   if (vueEnabled) {
