@@ -1786,6 +1786,46 @@ describe('prettier-vue rules fire on .vue files', () => {
       expect.objectContaining({ ruleId: 'prettier-vue/prettier' }),
     )
   })
+
+  // Nuxt's general blocks come after the preset's own and restate ESLint's recommended rules
+  it("keeps the preset's rules in a Nuxt project", async () => {
+    const results = await callAtDir(
+      'test/fixtures/nuxt-only',
+      async () => await lint('PresetRules.vue'),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'ts/no-explicit-any', severity: 1 }),
+    )
+    // The preset replaces this rule, whose fix to `!!x` fails typecheck on a function
+    expect(results.filter((finding) => finding.ruleId === 'no-extra-boolean-cast')).toEqual([])
+  })
+
+  it("keeps Nuxt's rule on file types the user's override does not cover", async () => {
+    const results = await callAtDir(
+      'test/fixtures/nuxt-only',
+      async () =>
+        await lint('constant-condition.ts', {
+          vue: { overrides: { 'no-constant-condition': 'warn' } },
+        }),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'no-constant-condition', severity: 2 }),
+    )
+  })
+
+  it("keeps the user's override over Nuxt on the file type it covers", async () => {
+    const results = await callAtDir(
+      'test/fixtures/nuxt-only',
+      async () =>
+        await lint('ConstantCondition.vue', {
+          vue: { overrides: { 'no-constant-condition': 'off' } },
+        }),
+    )
+
+    expect(results.filter((finding) => finding.ruleId === 'no-constant-condition')).toEqual([])
+  })
 })
 
 describe('tailwind rules find the project entry point for themselves', () => {

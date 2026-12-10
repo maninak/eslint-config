@@ -24,6 +24,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Fixed
 
+- In a Nuxt project, the preset's own rule choices now apply. Nuxt's config used to switch dozens of them back, so such a project got errors the preset turns off or lowers, such as `ts/no-explicit-any` and `ts/consistent-type-imports`. An `overrides` option now wins over Nuxt too.
 - After a preset upgrade, `--cache` now lints every file again. It used to keep its earlier results for files you had not changed, so a rule fixed in the new version could keep reporting, or stay silent, until you edited the file.
 
 ## 0.7.0 (2026-10-16)

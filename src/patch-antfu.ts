@@ -8,6 +8,7 @@ import type { ESLint, Rule } from 'eslint'
 import type { Node } from 'estree'
 import type tsModule from 'typescript'
 import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
+import { minimatch } from 'minimatch'
 import { filterRuleReports } from './rules/filter-reports.js'
 
 /**
@@ -109,6 +110,92 @@ export function keepJavascriptBlocksOffCss(configs: TypedFlatConfigItem[]): void
     }
     config.ignores = [...(config.ignores ?? []), GLOB_CSS]
   }
+}
+
+/** Whether `block` applies by file type alone, as Nuxt's general rule blocks do. */
+function isScopedByFileTypeOnly(block: TypedFlatConfigItem): boolean {
+  return (
+    !Array.isArray(block.files) ||
+    block.files.every((glob) => typeof glob === 'string' && glob.startsWith('**/*.'))
+  )
+}
+
+/** One script file type each, under a folder no project convention claims. */
+const SAMPLE_EXTENSIONS = ['js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'vue']
+
+function samplePath(extension: string): string {
+  return `maninak-sample/file.${extension}`
+}
+
+/**
+ * Whether `block` applies to `path`. A glob given as a nested array, which ESLint reads as
+ * "all of these", counts as no match, so an unusual shape keeps Nuxt's rule.
+ */
+function appliesTo(block: TypedFlatConfigItem, path: string): boolean {
+  function matches(globs: unknown[]): boolean {
+    return globs.some(
+      (glob) => typeof glob === 'string' && minimatch(path, glob, { dot: true }),
+    )
+  }
+  const isIncluded = !Array.isArray(block.files) || matches(block.files)
+
+  return isIncluded && !(Array.isArray(block.ignores) && matches(block.ignores))
+}
+
+/**
+ * Keeps the rules of each Nuxt block that applies by file type alone only on the script file
+ * types where no earlier block sets them, because those blocks restate ESLint's and
+ * typescript-eslint's recommended sets after the preset and undid its choices, such as
+ * turning `no-extra-boolean-cast` back on. A rule set earlier on every type the block covers
+ * is dropped. One set earlier on some of them, such as `getter-return`, which antfu turns off
+ * for TypeScript, moves to a block after it scoped to the rest, which names script types
+ * only, so it no longer reaches a `.svelte` or `.astro` file. Nuxt's blocks scoped to its
+ * folder conventions, such as `pages/`, keep every rule.
+ */
+export function keepEarlierRulesOverNuxt(configs: TypedFlatConfigItem[]): void {
+  const typesSetting = new Map<string, Set<string>>()
+  const result: TypedFlatConfigItem[] = []
+  for (const block of configs) {
+    result.push(block)
+    const covered = SAMPLE_EXTENSIONS.filter((extension) =>
+      appliesTo(block, samplePath(extension)),
+    )
+    if (!block.name?.startsWith('nuxt/')) {
+      Object.keys(block.rules ?? {}).forEach((id) => {
+        const types = typesSetting.get(id) ?? new Set()
+        covered.forEach((extension) => types.add(extension))
+        typesSetting.set(id, types)
+      })
+      continue
+    }
+    if (!block.rules || !isScopedByFileTypeOnly(block) || covered.length === 0) {
+      continue
+    }
+
+    const kept: typeof block.rules = {}
+    const moved = new Map<string, NonNullable<typeof block.rules>>()
+    for (const [id, entry] of Object.entries(block.rules)) {
+      const uncovered = covered.filter((extension) => !typesSetting.get(id)?.has(extension))
+      if (uncovered.length === covered.length) {
+        kept[id] = entry
+      } else if (uncovered.length > 0) {
+        const key = uncovered.join(',')
+        moved.set(key, { ...moved.get(key), [id]: entry })
+      }
+    }
+    result[result.length - 1] = { ...block, rules: kept }
+
+    for (const [key, rules] of moved) {
+      const extensions = key.split(',')
+      result.push({
+        name: `${block.name}/on-${extensions.join('-')}`,
+        files: extensions.map((extension) => `**/*.${extension}`),
+        ...(block.ignores ? { ignores: block.ignores } : {}),
+        rules,
+      })
+    }
+  }
+  configs.splice(0, configs.length, ...result)
 }
 
 /** Name of the antfu block whose unicorn rules {@link restoreUnicornRulesOnVue} mirrors. */

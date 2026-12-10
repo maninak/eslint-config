@@ -17,6 +17,7 @@ import {
 } from './features/type-aware.js'
 import {
   dedupePluginRegistrations,
+  keepEarlierRulesOverNuxt,
   keepJavascriptBlocksOffCss,
   keepRefTypeMembersFromNoRefAsOperand,
   restoreUnicornRulesOnVue,
@@ -245,6 +246,7 @@ export async function maninak(
   warnWhenTypeInfoIsOff(configs, tsconfigPaths)
 
   dedupePluginRegistrations(configs)
+  keepEarlierRulesOverNuxt(configs)
   if (vueEnabled) {
     restoreUnicornRulesOnVue(configs)
     keepRefTypeMembersFromNoRefAsOperand(configs)
