@@ -367,3 +367,37 @@ export const _promiseChain = !!job && now === 5 ? 1 : 0
 declare const maybeJob: Promise<number> | undefined
 export const _maybePromiseChain = !!maybeJob && now === 5 ? 1 : 0
 export const _fnLone = !!api.run
+
+// @case function-inside-an-operand
+declare const isOn: boolean
+export const _fnNested = !!(isOn && api.run) && now === 5 ? 1 : 0
+declare const holder: { run: () => boolean } | undefined
+export const _fnCompared = (holder && holder.run) != null && now === 5 ? 1 : 0
+export const _fnFlipped = (holder && holder.run) === undefined ? 1 : 0
+
+// @case promise-inside-an-operand
+declare const jobHolder: { job: Promise<number> } | null
+export const _promiseFlipped = (jobHolder && jobHolder.job) == null ? 1 : 0
+export function _promiseNegated(): number {
+  if ((jobHolder && jobHolder.job) == null) {
+    return 1
+  }
+
+  return 0
+}
+
+// @case enum-member
+enum Mode {
+  Off,
+  On,
+}
+export const _enumChain = !!Mode.On && now === 5 ? 1 : 0
+
+// @case whole-test-function
+export function _fnTest(): number {
+  if (!!api.run) {
+    return 1
+  }
+
+  return Boolean(job) ? 2 : 0
+}

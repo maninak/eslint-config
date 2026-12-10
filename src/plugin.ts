@@ -5,6 +5,7 @@ import cssCommentFormat from './rules/css-comment-format.js'
 import fileHeaderMaxLines from './rules/file-header-max-lines.js'
 import jsdocMaxLen from './rules/jsdoc-max-len.js'
 import jsdocOneline from './rules/jsdoc-oneline.js'
+import noExtraBooleanCast from './rules/no-extra-boolean-cast.js'
 import noNullishComparison from './rules/no-nullish-comparison.js'
 import preferConciseAsyncArrow from './rules/prefer-concise-async-arrow.js'
 
@@ -21,6 +22,7 @@ export const maninakPlugin: ESLint.Plugin = {
     'file-header-max-lines': fileHeaderMaxLines,
     'jsdoc-oneline': jsdocOneline,
     'jsdoc-max-len': jsdocMaxLen,
+    'no-extra-boolean-cast': noExtraBooleanCast,
     'no-nullish-comparison': noNullishComparison,
   },
 }

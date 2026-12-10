@@ -1516,34 +1516,93 @@ describe('maninak/no-nullish-comparison', () => {
     ])
   })
 
-  it('with no types, leaves `!!x` in a logical chain alone and still fixes a lone `!!x`', async () => {
-    const eslint = new ESLint({
-      overrideConfigFile: true,
-      overrideConfig: [{ plugins: { maninak: maninakPlugin }, rules: { [ruleId]: 'warn' } }],
-      fix: true,
-    })
+  it('with no types, fixes `!!x` in a chain in JavaScript and only reports it in TypeScript', async () => {
     const code =
-      'export const a = !!window.matchMedia && 1\n' +
-      'export const b = !!window.matchMedia || 1\n' +
-      'export const c = !!window\n'
-    const [result] = await eslint.lintText(code, { filePath: 'file.js' })
+      'export const a = !!window.matchMedia && 1 ? 1 : 0\n' +
+      'export const b = !!window.matchMedia || 1 ? 1 : 0\n' +
+      'export const c = !!window\n' +
+      'export const d = !!window ? 1 : 0\n'
+    const results = await callAtDir('test/fixtures/no-type-info', async () => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await maninak(),
+        fix: (message) => message.ruleId?.startsWith('maninak/') === true,
+      })
 
-    expect(result!.output).toBe(
-      'export const a = !!window.matchMedia && 1\n' +
-        'export const b = !!window.matchMedia || 1\n' +
-        'export const c = Boolean(window)\n',
+      return {
+        js: (await eslint.lintText(code, { filePath: 'file.js' }))[0],
+        ts: (await eslint.lintText(code, { filePath: 'file.ts' }))[0],
+      }
+    })
+    const tsFindings = results.ts!.messages.filter(({ ruleId: id }) =>
+      id?.startsWith('maninak/'),
     )
+
+    expect(results.js!.output).toBe(
+      'export const a = window.matchMedia && 1 ? 1 : 0\n' +
+        'export const b = window.matchMedia || 1 ? 1 : 0\n' +
+        'export const c = Boolean(window)\n' +
+        'export const d = window ? 1 : 0\n',
+    )
+
+    expect(results.ts!.output).toBe(code.replace('!!window\n', 'Boolean(window)\n'))
+    expect(tsFindings.map(({ line, messageId }) => [line, messageId])).toEqual([
+      [1, 'doubleNegationUntyped'],
+      [2, 'doubleNegationUntyped'],
+      [4, 'redundantCastUntyped'],
+    ])
   })
 
-  it('leaves a `!!x` that is the whole test to no-extra-boolean-cast', async () => {
-    const { getCaseArea } = createCaseHelpers(fixturePath, ruleId)
-    const { start, end } = getCaseArea('double-negation-owned-by-another-rule')
-    const results = await lint(fixturePath, tsOptions)
-    const onCase = results
-      .filter(({ line }) => line >= start && line <= end)
-      .map((finding) => finding.ruleId)
+  it('with no types, fixes `!!x` in a JavaScript SFC and only reports it under `lang="ts"`', async () => {
+    const script = 'const fn = () => 1\nconst a = !!fn && 1 ? 1 : 0\nconst b = !!fn ? 1 : 0\n'
+    const template = '\n<template>\n  <p>{{ a }}{{ b }}</p>\n</template>\n'
+    function buildSfc(open: string): string {
+      return `${open}\n${script}</script>\n${template}`
+    }
+    const outputs = await callAtDir('test/fixtures/vue-project', async () => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await maninak(),
+        fix: (message) => message.ruleId?.startsWith('maninak/') === true,
+      })
+      async function lintSfc(open: string): Promise<string | undefined> {
+        const [result] = await eslint.lintText(buildSfc(open), { filePath: 'Sfc.vue' })
+        return result!.output
+      }
 
-    expect(onCase).toEqual(['no-extra-boolean-cast'])
+      return {
+        js: await lintSfc('<script setup>'),
+        ts: [
+          await lintSfc('<script setup lang="ts">'),
+          await lintSfc('<script setup lang=ts>'),
+          await lintSfc('<script setup generic="T extends Array<string>" lang="ts">'),
+        ],
+      }
+    })
+
+    expect(outputs.js).toBe(
+      buildSfc('<script setup>').replace('!!fn &&', 'fn &&').replace('!!fn ?', 'fn ?'),
+    )
+
+    expect(outputs.ts).toEqual([undefined, undefined, undefined])
+  })
+
+  it('leaves a `!!x` that is the whole test to maninak/no-extra-boolean-cast', async () => {
+    const { getCaseArea } = createCaseHelpers(fixturePath, ruleId)
+    const results = await lint(fixturePath, tsOptions)
+    function listRulesOnCase(name: string): (string | null)[] {
+      const { start, end } = getCaseArea(name)
+
+      return results
+        .filter(({ line }) => line >= start && line <= end)
+        .map((finding) => finding.ruleId)
+    }
+
+    expect(listRulesOnCase('double-negation-owned-by-another-rule')).toEqual([
+      'maninak/no-extra-boolean-cast',
+    ])
+    // `if (api.run)` and `job ? 2 : 0` fail with TS2774 and TS2801, so the casts stay
+    expect(listRulesOnCase('whole-test-function')).toEqual([])
   })
 
   it('offers a string both suggestions, or `typeof` alone where truthiness has no safe form', async () => {

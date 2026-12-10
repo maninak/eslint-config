@@ -1,18 +1,12 @@
 import type { Rule, Scope } from 'eslint'
 import type { BinaryExpression, ConditionalExpression, Node, UnaryExpression } from 'estree'
 import type tsModule from 'typescript'
-import { createRequire } from 'node:module'
+import type { TypedEnv } from './bare-test.js'
+import { createTestJudge, isStrictNullChecksOn, loadTypescript } from './bare-test.js'
 
 /** Any node but `Program`, so `parent` is never `null`. */
 type AstNode = Exclude<Rule.Node, { parent: null }>
-type Typescript = typeof tsModule
 type Range = [number, number]
-
-interface TypedEnv {
-  ts: Typescript
-  checker: tsModule.TypeChecker
-  nodeMap: { get: (node: unknown) => tsModule.Node }
-}
 
 /** What a site's type can hold once `null` and `undefined` are set aside. */
 interface TypeShape {
@@ -57,37 +51,11 @@ interface Plan {
   /** The short form a message can quote, such as `!x`. */
   form: string
   blockedBy?: 'savedCheck' | 'valueCheck' | 'narrowCheck'
+  /** Whether the edit wraps the operand in `Boolean(...)`, where TypeScript checks no test. */
+  isBooleanWrapped?: boolean
 }
 
-const requireFromHere = createRequire(import.meta.url)
 const warnedTsconfigs = new Set<string>()
-let hasWarnedTypescriptMissing = false
-
-/** The `typescript` module, whose `TypeFlags` the shape reading depends on, or `undefined`. */
-function loadTypescript(): Typescript | undefined {
-  try {
-    return requireFromHere('typescript') as Typescript
-  } catch (error) {
-    if (!hasWarnedTypescriptMissing) {
-      hasWarnedTypescriptMissing = true
-      console.warn(
-        `[@maninak/eslint-config] maninak/no-nullish-comparison skips null and undefined ` +
-          `comparisons, because the parser has a TypeScript program but "typescript" could ` +
-          `not be imported from this package. Add "typescript" to your devDependencies.`,
-        error,
-      )
-    }
-
-    return undefined
-  }
-}
-
-/** Whether these compiler options keep `null` and `undefined` in types. */
-function isStrictNullChecksOn(ts: Typescript, options: tsModule.CompilerOptions): boolean {
-  // TypeScript 6 turned `strict` on by default
-  const isStrictByDefault = Number.parseInt(ts.versionMajorMinor, 10) >= 6
-  return options.strictNullChecks ?? options.strict ?? isStrictByDefault
-}
 
 /**
  * Says once per tsconfig that its files skip comparisons, since nothing else would show it.
@@ -101,7 +69,7 @@ function warnStrictNullChecksOff(options: tsModule.CompilerOptions): void {
   console.warn(
     `[@maninak/eslint-config] maninak/no-nullish-comparison skips null and undefined ` +
       `comparisons in the files of "${tsconfig}", because "strictNullChecks" is off there. It ` +
-      `still checks a \`!!x\` outside \`&&\` and \`||\`. Set the rule to "off" to silence this.`,
+      `still checks \`!!x\`. Set the rule to "off" to silence this.`,
   )
 }
 
@@ -328,9 +296,11 @@ function isPureReference(node: Node): boolean {
  * - holds a nullish value the check does not cover, or neither value: unreported, because
  *   truthiness would match more than the check does
  *
- * `!!x` needs no types, but stays with none in a logical chain. A function whose type
- * predicate is inferred keeps its checks, because the predicate exists only through them. The
- * `strings` option set to `'off'` stops the string reports, for a repo with a backlog.
+ * `!!x` needs no types. A fix that leaves a value bare where TypeScript rejects it, as an
+ * always-defined function, is dropped with the report, and with no types in a TypeScript file
+ * only the fix is. A function whose type predicate is inferred keeps its checks, because the
+ * predicate exists only through them. The `strings` option set to `'off'` stops the string
+ * reports, for a repo with a backlog.
  */
 const noNullishComparison: Rule.RuleModule = {
   meta: {
@@ -349,6 +319,9 @@ const noNullishComparison: Rule.RuleModule = {
       emptyCheck:
         "This check already counts `''` as missing, so check by truthiness: `{{form}}`.",
       doubleNegation: 'Drop the `!!`: `{{form}}`.',
+      doubleNegationUntyped:
+        'Drop the `!!`: `{{form}}`, unless `{{operand}}` is always a function, a promise or an ' +
+        'enum member. No autofix without type information.',
       savedCheck:
         'Check `{{operand}}` by truthiness. A saved condition has no autofix here: write ' +
         '`Boolean({{operand}})` if no later line narrows on it, otherwise move the check into ' +
@@ -374,6 +347,7 @@ const noNullishComparison: Rule.RuleModule = {
     const options = context.options[0] as { strings?: 'suggest' | 'off' } | undefined
     const shouldReportStrings = options?.strings !== 'off'
     const env = resolveTypedEnv(src.parserServices)
+    const judgeTest = createTestJudge(context)
     const consumedLeaves = new WeakSet<object>()
     const predicateByFunction = new Map<Node, boolean>()
 
@@ -889,7 +863,8 @@ const noNullishComparison: Rule.RuleModule = {
       ) {
         const flip =
           root.parent.test === root ? planTernaryFlip(check, root.parent) : undefined
-        if (flip) {
+        // The flip leaves the operand bare as the test, where `!x` never fails TypeScript
+        if (flip && judgeTest(check.operand) === 'accepted') {
           return flip
         }
       }
@@ -921,7 +896,11 @@ const noNullishComparison: Rule.RuleModule = {
         return { form: booleanForm, blockedBy: 'valueCheck' }
       }
       if (isWholeRoot || !doesRestReadOperand(check, root)) {
-        return { form: booleanForm, edit: { range: getCheckRange(check), text: booleanForm } }
+        return {
+          form: booleanForm,
+          edit: { range: getCheckRange(check), text: booleanForm },
+          isBooleanWrapped: true,
+        }
       }
       if (isBooleanTyped(root)) {
         const inner = buildEdit(root.range as Range, [leafEdit]).text
@@ -971,23 +950,19 @@ const noNullishComparison: Rule.RuleModule = {
       return fixer.replaceTextRange(edit.range, isGlued ? ` ${edit.text}` : edit.text)
     }
 
-    /**
-     * Whether TypeScript rejects `x` as a bare operand of a logical chain, which TS2774 and
-     * TS2801 do for a function or a promise its type says is always there, as a feature test
-     * of `window.matchMedia` is. With no types, `x` may be either.
-     */
-    function isRejectedAsBareOperand(node: Node): boolean {
-      if (!env) {
-        return true
-      }
-      const type = env.checker.getTypeAtLocation(env.nodeMap.get(node))
-
-      return type.getCallSignatures().length > 0 || Boolean(type.getProperty('then'))
-    }
-
     function reportCheck(check: Check, row: 'truthy' | 'string' | 'doubleNegation'): void {
       const plan = planRewrite(check)
-      const edit = plan.edit && canApply(plan.edit, check) ? plan.edit : undefined
+      // A missing check's edit writes `!x` or a flip `planRewrite` judged, others a bare `x`
+      const isOperandTested = plan.edit && !plan.isBooleanWrapped
+      const testForm = check.isMissingCheck ? 'negated' : 'bare'
+      const verdict = isOperandTested ? judgeTest(check.operand, testForm) : 'accepted'
+      if (verdict === 'rejected') {
+        return
+      }
+      const edit =
+        plan.edit && verdict === 'accepted' && canApply(plan.edit, check)
+          ? plan.edit
+          : undefined
       const loc = { start: check.first.loc!.start, end: check.last.loc!.end }
       const operand = src.getText(check.operand)
 
@@ -1027,7 +1002,10 @@ const noNullishComparison: Rule.RuleModule = {
 
       context.report({
         loc,
-        messageId: plan.blockedBy ?? (check.coversEmptyString ? 'emptyCheck' : row),
+        messageId:
+          plan.blockedBy ??
+          (verdict === 'unknown' ? 'doubleNegationUntyped' : undefined) ??
+          (check.coversEmptyString ? 'emptyCheck' : row),
         data: { operand, form: plan.form },
         fix: edit ? (fixer) => applyEdit(fixer, edit) : null,
       })
@@ -1066,15 +1044,12 @@ const noNullishComparison: Rule.RuleModule = {
         ) {
           return
         }
-        // no-extra-boolean-cast owns a `!!x` that is the whole test
+        // maninak/no-extra-boolean-cast owns a `!!x` that is the whole test
         if (outer.parent.type !== 'ExpressionStatement' && isTestPosition(outer)) {
           return
         }
         const operand = inner.argument as AstNode
-        if (
-          isInInferredPredicate(operand) ||
-          (isLogical(outer.parent) && isRejectedAsBareOperand(operand))
-        ) {
+        if (isInInferredPredicate(operand)) {
           return
         }
         reportCheck(

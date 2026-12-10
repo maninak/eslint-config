@@ -395,12 +395,13 @@ A comparison is also not reported when:
 
 - `x` holds a `null` or `undefined` that the check does not cover, such as `x === null` on `Rec | null | undefined`, or holds neither of them
 - it gives its function an inferred type predicate, such as `.filter((x) => x !== undefined)`
+- the fix would put a value TypeScript or `ts/no-misused-promises` rejects in a test, such as `(holder && holder.run) != null && y` when `run` is always a function, or `(q && q.p) == null` when `p` is a promise
 
 Some spots get a report with no fix, and the message says what to write. One is `const isSet = rec !== undefined` read both as a condition and as a value.
 
-The rule also reports `!!x`, and `--fix` writes `x` or `Boolean(x)`. `no-extra-boolean-cast` handles a `!!x` that is the whole test. A `!!x` beside `&&` or `||` is not reported when `x` is a function or promise that is always defined, because TypeScript can reject the bare form (TS2774, TS2801). A `!!x` in a function whose type predicate is inferred is not reported either.
+The rule also reports `!!x`, and `--fix` writes `x` or `Boolean(x)`. `maninak/no-extra-boolean-cast`, which takes the place of ESLint's `no-extra-boolean-cast`, handles a `!!x` or `Boolean(x)` that is the whole test. Neither rule reports a cast whose fix would leave a bare `x` that is always a function, a promise or an enum member, because TypeScript rejects that `x` as a test (TS2774, TS2801, TS2845), nor, in an `if` or ternary test, one whose fix `ts/no-misused-promises` would report. A `!!x` in a function whose type predicate is inferred is not reported either.
 
-Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning. All of these files also skip a `!!x` beside `&&` or `||`, because the rule cannot tell whether `x` is a function.
+Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning. In a `.ts` file, or a `.vue` file whose script has `lang="ts"`, with no type information, both rules report with no fix a cast whose fix would leave `x` bare, because they cannot tell whether `x` is a function.
 
 A repo with a backlog of string comparisons can stop those reports until it has converted them:
 

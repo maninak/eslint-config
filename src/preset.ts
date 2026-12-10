@@ -305,7 +305,9 @@ export default async function buildPreset({
         ],
 
         // maninak additions follow
-        'no-extra-boolean-cast': 'warn',
+        // `maninak/no-extra-boolean-cast` is this rule minus the fixes TypeScript rejects
+        'no-extra-boolean-cast': 'off',
+        'maninak/no-extra-boolean-cast': 'warn',
         // `maninak/compact-return` owns blank lines before `return`, so padding-line must not
         // set them too, or the two fixers fight over compact two-statement bodies forever
         'maninak/compact-return': 'warn',
