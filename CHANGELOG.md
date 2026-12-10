@@ -22,6 +22,10 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 - A project on TypeScript 7 now sees a `MANINAK_TS6_BRIDGE` warning saying its type-aware rules run on TypeScript 6. Nothing used to tell you. To hide the warning, set `NODE_OPTIONS=--disable-warning=MANINAK_TS6_BRIDGE`.
 
+### Fixed
+
+- After a preset upgrade, `--cache` now lints every file again. It used to keep its earlier results for files you had not changed, so a rule fixed in the new version could keep reporting, or stay silent, until you edited the file.
+
 ## 0.7.0 (2026-10-16)
 
 ### Breaking

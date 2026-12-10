@@ -1,4 +1,5 @@
 import type { ESLint } from 'eslint'
+import { createRequire } from 'node:module'
 import commentFormat from './rules/comment-format.js'
 import compactReturn from './rules/compact-return.js'
 import cssCommentFormat from './rules/css-comment-format.js'
@@ -14,6 +15,16 @@ import preferConciseAsyncArrow from './rules/prefer-concise-async-arrow.js'
  * two distinct objects under one key, so a block that needs a custom rule registers this one.
  */
 export const maninakPlugin: ESLint.Plugin = {
+  /*
+   * ESLint's `--cache` keys on a plugin's name and version, so without them a release that
+   * only changes rule code would leave stale results. `../package.json` resolves from `src`
+   * and `dist`.
+   */
+  meta: {
+    name: '@maninak/eslint-config',
+    version: (createRequire(import.meta.url)('../package.json') as { version: string })
+      .version,
+  },
   rules: {
     'prefer-concise-async-arrow': preferConciseAsyncArrow,
     'compact-return': compactReturn,
