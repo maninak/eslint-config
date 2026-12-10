@@ -2815,6 +2815,19 @@ describe('TOML files lint without prettier parse failures', () => {
 
     expect(results).toContainEqual(expect.objectContaining({ ruleId: 'spaced-comment' }))
   })
+
+  it('leaves a source map link, a region marker and a pure annotation as written', async () => {
+    const code =
+      'const a = /*#__PURE__*/ f()\n//#region r\nconst b = 1\n//#endregion\n//# sourceMappingURL=data:x\n'
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: await maninak(),
+      fix: true,
+    })
+    const [result] = await eslint.lintText(code, { filePath: 'bundle.js' })
+
+    expect(result?.output ?? code).toBe(code)
+  })
 })
 
 describe('maninak/file-header-max-lines', () => {

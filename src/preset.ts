@@ -359,12 +359,17 @@ export default async function buildPreset({
         'maninak/prefer-concise-async-arrow': 'warn',
         'maninak/no-nullish-comparison': 'warn',
         'arrow-parens': ['warn', 'always', { requireForBlockBody: true }],
+        // `//# sourceMappingURL` and `//#region` break if spaced, as would `/*#__PURE__*/`
         'spaced-comment': [
           'warn',
           'always',
           {
-            line: { markers: ['/'], exceptions: ['/', '#'] },
-            block: { markers: ['!'], exceptions: ['*'], balanced: true },
+            line: { markers: ['/', '#', '#region', '#endregion'], exceptions: ['/', '#'] },
+            block: {
+              markers: ['!'],
+              exceptions: ['*', '#__PURE__', '#__NO_SIDE_EFFECTS__'],
+              balanced: true,
+            },
           },
         ],
         'consistent-return': 'warn',
