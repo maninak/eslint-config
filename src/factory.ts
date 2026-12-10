@@ -21,6 +21,7 @@ import {
   keepJavascriptBlocksOffCss,
   keepRefTypeMembersFromNoRefAsOperand,
   restoreUnicornRulesOnVue,
+  warnOnFixableAntfuErrors,
 } from './patch-antfu.js'
 import buildPreset, { mergePrettierOptions } from './preset.js'
 import { buildScriptGlobs, isInConsumerDeps } from './utils.js'
@@ -231,8 +232,9 @@ export async function maninak(
       }
     : {}
 
+  const resolvedOptions = merge(baseOptions, tsconfigOverride)
   const configs = await antfu(
-    merge(baseOptions, tsconfigOverride),
+    resolvedOptions,
     ...maninakConfig,
     ...jsdocBlocks,
     ...filenameCaseBlocks,
@@ -247,6 +249,8 @@ export async function maninak(
 
   dedupePluginRegistrations(configs)
   keepEarlierRulesOverNuxt(configs)
+  // Before the unicorn mirror below, so the rules it copies onto `.vue` carry the new severity
+  warnOnFixableAntfuErrors(configs, resolvedOptions)
   if (vueEnabled) {
     restoreUnicornRulesOnVue(configs)
     keepRefTypeMembersFromNoRefAsOperand(configs)

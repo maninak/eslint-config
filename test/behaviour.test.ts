@@ -69,6 +69,69 @@ describe('a check with no fix errors and a fixable one warns', () => {
   })
 })
 
+describe('an antfu error whose rule has a fix warns', () => {
+  const file = 'test/fixtures/fixable-errors.ts'
+
+  /** The severity of each `ruleId` finding in the fixture, under `configs`. */
+  async function severitiesOf(
+    ruleId: string,
+    configs: Awaited<ReturnType<typeof maninak>>,
+  ): Promise<number[]> {
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: configs })
+    const [result] = await eslint.lintFiles([file])
+
+    return (result?.messages ?? [])
+      .filter((message) => message.ruleId === ruleId)
+      .map((message) => message.severity)
+  }
+
+  it('warns on a fixable finding antfu reports as an error', async () => {
+    expect(await severitiesOf('yoda', await maninak())).toEqual([1])
+  })
+
+  it('keeps an error whose fix covers only a few of its findings', async () => {
+    expect(await severitiesOf('eqeqeq', await maninak())).toEqual([2])
+  })
+
+  it("keeps the user's own block winning", async () => {
+    const configs = await maninak({}, { rules: { yoda: 'error' } })
+
+    expect(await severitiesOf('yoda', configs)).toEqual([2])
+  })
+
+  it("keeps a rule the user sets through antfu's overrides option", async () => {
+    const configs = await maninak({ javascript: { overrides: { yoda: 'error' } } })
+
+    expect(await severitiesOf('yoda', configs)).toEqual([2])
+  })
+
+  it('keeps an override written under the plugin name antfu renames', async () => {
+    const configs = await maninak({
+      typescript: { overrides: { '@typescript-eslint/no-array-constructor': 'error' } },
+    })
+
+    expect(await severitiesOf('ts/no-array-constructor', configs)).toEqual([2])
+  })
+
+  it('keeps a javascript override on TypeScript, which that block also covers', async () => {
+    const configs = await maninak({ javascript: { overrides: { 'no-var': 'error' } } })
+
+    expect(await severitiesOf('no-var', configs)).toEqual([2])
+  })
+
+  it('still lowers a rule a javascript override turns off, on TypeScript', async () => {
+    const configs = await maninak({ javascript: { overrides: { 'no-var': 'off' } } })
+
+    expect(await severitiesOf('no-var', configs)).toEqual([1])
+  })
+
+  it("lowers a rule another integration's overrides option names", async () => {
+    const configs = await maninak({ vue: { overrides: { yoda: 'error' } } })
+
+    expect(await severitiesOf('yoda', configs)).toEqual([1])
+  })
+})
+
 describe('type-aware rules auto-activate when tsconfig.json sits at cwd', () => {
   it('ts/promise-function-async fires without an explicit tsconfigPath', async () => {
     const results = await callAtDir(
@@ -2624,6 +2687,17 @@ describe('unicorn rules reach .vue files', () => {
 
     expect(results).toContainEqual(
       expect.objectContaining({ ruleId: 'unicorn/error-message' }),
+    )
+  })
+
+  it("warns where --fix corrects the finding, as antfu's errors do on scripts", async () => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('FixableErrors.vue'),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'unicorn/throw-new-error', severity: 1 }),
     )
   })
 

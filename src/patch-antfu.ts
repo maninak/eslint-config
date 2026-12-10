@@ -7,7 +7,8 @@ import type { TypedFlatConfigItem } from '@antfu/eslint-config'
 import type { ESLint, Rule } from 'eslint'
 import type { Node } from 'estree'
 import type tsModule from 'typescript'
-import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
+import { defaultPluginRenaming, GLOB_CSS, GLOB_VUE, renameRules } from '@antfu/eslint-config'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { minimatch } from 'minimatch'
 import { filterRuleReports } from './rules/filter-reports.js'
 
@@ -110,6 +111,192 @@ export function keepJavascriptBlocksOffCss(configs: TypedFlatConfigItem[]): void
     }
     config.ignores = [...(config.ignores ?? []), GLOB_CSS]
   }
+}
+
+/**
+ * antfu errors that stay errors although their rule declares a fix, each because a warning
+ * would let a real problem through.
+ */
+const KEPT_ANTFU_ERRORS = new Set([
+  // Fixes only `typeof` and literal comparisons, so most findings need a hand edit
+  'eqeqeq',
+  // A committed `.only` silently skips the rest of the suite, and the fix is off by default
+  'test/no-only-tests',
+  // Declares a fix but never applies one
+  'test/no-identical-title',
+  // A regex open to catastrophic backtracking, fixed only in the simplest shapes
+  'regexp/no-super-linear-backtracking',
+  // Fixes only when an option antfu leaves off is set, so it never fixes here
+  'regexp/no-misleading-unicode-character',
+  // The same, so `--fix` never removes the unused group
+  'regexp/no-unused-capturing-group',
+  // Fixes only a regex literal passed inline, and the unfixed case throws at runtime
+  'regexp/no-missing-g-flag',
+  // Only suggests for the common bug, a `nextTick()` neither awaited nor given a callback
+  'vue/valid-next-tick',
+])
+
+/**
+ * Name prefixes of the blocks the preset inherits, from antfu and, in a Nuxt project, from
+ * `@nuxt/eslint-config`, whose blocks come after the preset's own.
+ */
+const INHERITED_BLOCK_PREFIXES = ['antfu/', 'nuxt/']
+
+/** `id` under the plugin prefix antfu renames it to, as `@typescript-eslint/x` to `ts/x`. */
+function renameLikeAntfu(id: string): string {
+  return Object.keys(renameRules({ [id]: 'off' }, defaultPluginRenaming))[0] ?? id
+}
+
+/**
+ * Rule ids an `overrides` option names with the entry it gives, per integration key such as
+ * `typescript`.
+ */
+type OverriddenRuleIds = Map<string, Map<string, unknown>>
+
+/**
+ * The ids of every rule set under an `overrides` or `overridesTypeAware` key in `options`,
+ * each also under the prefix antfu renames it to, grouped by the integration whose blocks
+ * antfu writes them into: `typescript.overrides` under `typescript`, and antfu's legacy
+ * top-level `overrides`, which nests rules per integration, under each nested key.
+ */
+function collectOverriddenRuleIds(options: unknown): OverriddenRuleIds {
+  const ids: OverriddenRuleIds = new Map()
+  function add(integration: string, id: string, entry: unknown): void {
+    const entries = ids.get(integration) ?? new Map<string, unknown>()
+    // Both spellings, since `autoRenamePlugins: false` keeps the original prefix
+    entries.set(id, entry).set(renameLikeAntfu(id), entry)
+    ids.set(integration, entries)
+  }
+
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return Boolean(typeof value === 'object' && value && !Array.isArray(value))
+  }
+
+  function walk(value: unknown, integration: string, depth: number): void {
+    if (depth > 4 || !isRecord(value)) {
+      return
+    }
+
+    for (const [key, nested] of Object.entries(value)) {
+      if (key !== 'overrides' && key !== 'overridesTypeAware') {
+        walk(nested, depth === 0 ? key : integration, depth + 1)
+        continue
+      }
+
+      for (const [id, entry] of Object.entries(isRecord(nested) ? nested : {})) {
+        if (depth === 0 && isRecord(entry)) {
+          Object.entries(entry).forEach(([nestedId, nestedEntry]) =>
+            add(id, nestedId, nestedEntry),
+          )
+        } else {
+          add(depth === 0 ? '*' : integration, id, entry)
+        }
+      }
+    }
+  }
+  walk(options, '*', 0)
+
+  return ids
+}
+
+function isErrorEntry(entry: unknown): boolean {
+  const severity: unknown = Array.isArray(entry) ? entry[0] : entry
+  return severity === 'error' || severity === 2
+}
+
+/**
+ * Whether an `overrides` option sets `id` for `block`. An integration's rules count only in
+ * the antfu blocks named for it, as `antfu/typescript/rules`, so a rule silenced for
+ * TypeScript still warns in `.js`. An override to `error` counts everywhere when one of those
+ * blocks sets `id` with no `files`, as `javascript`'s, since it then reaches every file and a
+ * later block, such as antfu's TypeScript one restating `no-var`, must not lower it. An
+ * override to `warn` or `off` does not, so lowering that later block moves it toward the
+ * user's value. They also count everywhere when no block carries the integration's name, so an
+ * override is never lowered for want of a match.
+ */
+function isOverriddenFor(
+  block: TypedFlatConfigItem,
+  id: string,
+  overridden: OverriddenRuleIds,
+  configs: TypedFlatConfigItem[],
+): boolean {
+  return [...overridden].some(([integration, entries]) => {
+    if (!entries.has(id)) {
+      return false
+    }
+    const prefix = `antfu/${integration}/`
+    const own = configs.filter((candidate) => candidate.name?.startsWith(prefix))
+
+    return (
+      integration === '*' ||
+      Boolean(block.name?.startsWith(prefix)) ||
+      own.length === 0 ||
+      (isErrorEntry(entries.get(id)) &&
+        own.some(
+          (candidate) =>
+            !Array.isArray(candidate.files) && candidate.rules?.[id] !== undefined,
+        ))
+    )
+  })
+}
+
+/**
+ * Turns every `error` that an antfu or Nuxt block sets on a rule with a fix into a `warn`,
+ * because this preset warns where `--fix` corrects the finding and errs only where a person
+ * must act. Leaves alone {@link KEPT_ANTFU_ERRORS}, every rule named in an `overrides` option
+ * (the preset's or the user's) in the blocks antfu writes it into, and every block not
+ * named in {@link INHERITED_BLOCK_PREFIXES}, so the user's own blocks keep the severity they
+ * set.
+ */
+export function warnOnFixableAntfuErrors(
+  configs: TypedFlatConfigItem[],
+  options: unknown,
+): void {
+  const overridden = collectOverriddenRuleIds(options)
+  const plugins = new Map<string, ESLint.Plugin>()
+  configs.forEach((block) => {
+    Object.entries(block.plugins ?? {}).forEach(([name, plugin]) => {
+      if (!plugins.has(name)) {
+        plugins.set(name, plugin as ESLint.Plugin)
+      }
+    })
+  })
+
+  function isFixable(id: string): boolean {
+    const slash = id.lastIndexOf('/')
+    const rule =
+      slash === -1
+        ? builtinRules.get(id)
+        : plugins.get(id.slice(0, slash))?.rules?.[id.slice(slash + 1)]
+
+    return Boolean(rule?.meta?.fixable)
+  }
+
+  configs.forEach((block, index) => {
+    const isInherited = INHERITED_BLOCK_PREFIXES.some((prefix) =>
+      block.name?.startsWith(prefix),
+    )
+    if (!isInherited || !block.rules) {
+      return
+    }
+    let rules: typeof block.rules | undefined
+    for (const [id, entry] of Object.entries(block.rules)) {
+      const [severity, ...ruleOptions] = (Array.isArray(entry) ? entry : [entry]) as unknown[]
+      if (
+        (severity !== 'error' && severity !== 2) ||
+        KEPT_ANTFU_ERRORS.has(id) ||
+        isOverriddenFor(block, id, overridden, configs) ||
+        !isFixable(id)
+      ) {
+        continue
+      }
+      rules ??= { ...block.rules }
+      rules[id] = Array.isArray(entry) ? ['warn', ...ruleOptions] : 'warn'
+    }
+    if (rules) {
+      configs[index] = { ...block, rules }
+    }
+  })
 }
 
 /** Whether `block` applies by file type alone, as Nuxt's general rule blocks do. */
