@@ -18,6 +18,7 @@ import {
 import {
   dedupePluginRegistrations,
   keepJavascriptBlocksOffCss,
+  keepRefTypeMembersFromNoRefAsOperand,
   restoreUnicornRulesOnVue,
 } from './patch-antfu.js'
 import buildPreset, { mergePrettierOptions } from './preset.js'
@@ -246,6 +247,7 @@ export async function maninak(
   dedupePluginRegistrations(configs)
   if (vueEnabled) {
     restoreUnicornRulesOnVue(configs)
+    keepRefTypeMembersFromNoRefAsOperand(configs)
   }
   if (cssBlocks.length > 0) {
     keepJavascriptBlocksOffCss(configs)

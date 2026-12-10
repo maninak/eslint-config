@@ -1,7 +1,14 @@
-/* In-place repairs to antfu's config array, for faults an appended block cannot fix. */
+/*
+ * In-place repairs to antfu's config array and the plugins it loads, for faults an appended
+ * block cannot fix.
+ */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
+import type { ESLint, Rule } from 'eslint'
+import type { Node } from 'estree'
+import type tsModule from 'typescript'
 import { GLOB_CSS, GLOB_VUE } from '@antfu/eslint-config'
+import { filterRuleReports } from './rules/filter-reports.js'
 
 /**
  * Drops a plugin registration that would collide with one an earlier block already made under
@@ -144,6 +151,88 @@ export function restoreUnicornRulesOnVue(configs: TypedFlatConfigItem[]): void {
     files: [GLOB_VUE],
     rules: { ...source.rules },
   })
+}
+
+/**
+ * Whether `node` reads a member that its own type declares, as `.trigger()` on VueUse's
+ * `computedWithControl` is, where `vue/no-ref-as-operand` asks for `.value` by mistake.
+ */
+function isMemberOfOwnType(node: Node | undefined, context: Rule.RuleContext): boolean {
+  const parent = (node as Rule.Node | undefined)?.parent
+  if (parent?.type !== 'MemberExpression' || parent.object !== node) {
+    return false
+  }
+  const { property } = parent
+  let name: unknown
+  if (!parent.computed && property.type === 'Identifier') {
+    name = property.name
+  } else if (property.type === 'Literal') {
+    name = property.value
+  } else if (property.type === 'TemplateLiteral' && property.expressions.length === 0) {
+    name = property.quasis[0]?.value.cooked
+  }
+  const { program, esTreeNodeToTSNodeMap: nodeMap } = (context.sourceCode.parserServices ??
+    {}) as {
+    program?: tsModule.Program | null
+    esTreeNodeToTSNodeMap?: { get: (node: unknown) => tsModule.Node | undefined }
+  }
+  const tsNode = nodeMap?.get(node)
+  if (typeof name !== 'string' || !program || !tsNode) {
+    return false
+  }
+  const checker = program.getTypeChecker()
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(tsNode))
+
+  // Not `getPropertyOfType`, which also finds `toString` and the rest of `Object.prototype`
+  return checker.getPropertiesOfType(type).some((symbol) => symbol.name === name)
+}
+
+/**
+ * The upstream rule a repaired rule wraps, so a second `maninak()` call never wraps it twice.
+ */
+// Global, so a config reloaded as a fresh module still sees a wrapper an earlier load made
+const UNREPAIRED = Symbol.for('@maninak/eslint-config:unrepaired')
+
+/** The upstream `rule` that `repaired` wraps, or `repaired` itself when it wraps none. */
+export function getUnrepairedRule(repaired: Rule.RuleModule): Rule.RuleModule {
+  return (repaired as { [UNREPAIRED]?: Rule.RuleModule })[UNREPAIRED] ?? repaired
+}
+
+/**
+ * Makes `vue/no-ref-as-operand` leave alone a member the ref's own type declares, because the
+ * rule reports it and `--fix` writes `.value.trigger()`, which throws
+ * (vuejs/eslint-plugin-vue#3240). It replaces the rule inside antfu's own `vue` plugin object,
+ * so a user block that registers the same `eslint-plugin-vue` passes the same object and
+ * ESLint raises no `Cannot redefine plugin "vue"`. That also changes the rule for any other
+ * config in the process that loads the same eslint-plugin-vue. Delete this once a test reports
+ * the installed plugin fixed.
+ */
+export function keepRefTypeMembersFromNoRefAsOperand(configs: TypedFlatConfigItem[]): void {
+  const plugin = configs.find((block) => block.plugins?.['vue'])?.plugins?.['vue'] as
+    ESLint.Plugin | undefined
+  const rule = plugin?.rules?.['no-ref-as-operand']
+  if (!plugin?.rules || !rule) {
+    console.warn(
+      `[@maninak/eslint-config] Expected the "vue" plugin with its "no-ref-as-operand" rule, ` +
+        `but found none, so a member a ref's type declares may be wrongly reported. This ` +
+        `preset needs updating for the installed @antfu/eslint-config.`,
+    )
+
+    return
+  }
+  if (getUnrepairedRule(rule) !== rule) {
+    return
+  }
+
+  const repaired = filterRuleReports(rule, (context) => (descriptor) => {
+    const { messageId, node } = descriptor as { messageId?: string; node?: Node }
+    const isFalseReport =
+      messageId === 'requireDotValueOfRef' && isMemberOfOwnType(node, context)
+
+    return isFalseReport ? undefined : descriptor
+  })
+  Object.defineProperty(repaired, UNREPAIRED, { value: rule })
+  plugin.rules['no-ref-as-operand'] = repaired
 }
 
 /** Whether a flat-config rule entry is switched off, in any of the shapes ESLint accepts. */

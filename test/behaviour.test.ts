@@ -1,3 +1,4 @@
+import type { Linter, Rule } from 'eslint'
 import type { LintResult } from './helpers.js'
 import {
   mkdirSync,
@@ -8,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ESLint } from 'eslint'
@@ -20,6 +22,7 @@ import {
   resolveTailwindInstall,
 } from '../src/features/tailwind.js'
 import maninak from '../src/index.js'
+import { getUnrepairedRule } from '../src/patch-antfu.js'
 import { maninakPlugin } from '../src/plugin.js'
 import {
   callAtDir,
@@ -2252,6 +2255,76 @@ describe('css linting understands tailwind, whose at-rules are not css', () => {
     )
 
     expect(severity?.[0]).toBe('warn')
+  })
+})
+
+describe('vue/no-ref-as-operand leaves a member of the ref type alone', () => {
+  const dir = 'test/fixtures/vue-type-aware'
+  const file = 'RefMember.vue'
+  const options = { typescript: { tsconfigPath: './tsconfig.json' } }
+
+  /** The lines `rule` reports in the fixture, with `extra` blocks appended to the preset. */
+  async function listReportedLines(
+    rule: string,
+    ...extra: Linter.Config[]
+  ): Promise<number[]> {
+    return await callAtDir(dir, async () => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: [...(await maninak(options)), ...extra],
+      })
+      const [result] = await eslint.lintFiles([file])
+
+      return (result?.messages ?? [])
+        .filter((message) => message.ruleId === rule)
+        .map((message) => message.line)
+    })
+  }
+
+  // The first type-aware lint of an SFC builds its TypeScript program, past the 20s default
+  it('reports a ref tested through its type, and not a method that type declares', async () => {
+    expect(await listReportedLines('vue/no-ref-as-operand')).toEqual([15, 16])
+  }, 60_000)
+
+  /**
+   * The `eslint-plugin-vue` that antfu loads, which a user's own import resolves to as well.
+   */
+  async function importAntfuVuePlugin(): Promise<ESLint.Plugin> {
+    const antfuDir = path.dirname(
+      createRequire(import.meta.url).resolve('@antfu/eslint-config/package.json'),
+    )
+    const upstreamPath = createRequire(path.join(antfuDir, 'package.json')).resolve(
+      'eslint-plugin-vue',
+    )
+
+    return ((await import(upstreamPath)) as { default: ESLint.Plugin }).default
+  }
+
+  it('keeps the repair when a block registering vue itself is appended', async () => {
+    const vue = await importAntfuVuePlugin()
+    const lines = await listReportedLines('vue/no-ref-as-operand', {
+      files: ['**/*.vue'],
+      plugins: { vue },
+      rules: { 'vue/no-ref-as-operand': 'error' },
+    })
+
+    expect(lines).toEqual([15, 16])
+  })
+
+  it('still needs its repair, because the installed eslint-plugin-vue reports that method', async () => {
+    const rule = (await importAntfuVuePlugin()).rules?.['no-ref-as-operand'] as Rule.RuleModule
+    const lines = await listReportedLines('vue-upstream/no-ref-as-operand', {
+      files: ['**/*.vue'],
+      plugins: { 'vue-upstream': { rules: { 'no-ref-as-operand': getUnrepairedRule(rule) } } },
+      rules: { 'vue-upstream/no-ref-as-operand': 'error' },
+    })
+
+    expect(
+      lines,
+      'eslint-plugin-vue no longer reports `counter.trigger()` (vuejs/eslint-plugin-vue#3240 ' +
+        'is fixed). Delete keepRefTypeMembersFromNoRefAsOperand in src/patch-antfu.ts, this ' +
+        'test, and the roadmap line.',
+    ).toContain(14)
   })
 })
 
