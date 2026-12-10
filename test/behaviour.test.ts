@@ -1108,8 +1108,29 @@ describe('maninak/comment-format', () => {
       'template-attribute-only-reports',
       'template-bare-attribute-first-reports',
       'template-mid-line-tag-reports',
+      'template-bound-attribute-reports',
       'template-trailing-reports',
     ])
+  })
+
+  it('reports commented-out markup as unwrappable, also a bound attribute led by `:`', async () => {
+    const file = 'CommentFormat.fixed.vue'
+    const messageIds = await callAtDir(vueDir, async () => {
+      const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: await maninak() })
+      const [result] = await eslint.lintFiles([file])
+      const { start, end } = createCaseHelpers(file, ruleId).getCaseArea(
+        'template-bound-attribute-reports',
+      )
+
+      return (result?.messages ?? [])
+        .filter(
+          (message) =>
+            message.ruleId === ruleId && message.line >= start && message.line <= end,
+        )
+        .map((message) => message.messageId)
+    })
+
+    expect(messageIds).toEqual(['cannotWrap'])
   })
 
   it('does not fight prettier-vue or vue-scoped-css on a .vue file', async () => {

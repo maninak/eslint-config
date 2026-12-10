@@ -539,6 +539,12 @@ export function formatHtmlComment(site: CommentSite): CommentFinding[] {
   if (findOverflowingLines(site, 'tooLong').length === 0) {
     return []
   }
+  const rawLines = value.split(/\r?\n/)
+  // A new line inside commented-out markup garbles an attribute value once uncommented, and a
+  // tag that only a line of prose names, as `the <slot> element` does, wraps as one word
+  if (rawLines.some((line) => /^<\/?[a-z]|(?:^|\s)[:@#\w.[\]-]+=["']/i.test(line.trim()))) {
+    return findOverflowingLines(site, 'cannotWrap')
+  }
   if (isCommentDirective(value, false)) {
     return findOverflowingLines(site, 'directiveTooLong')
   }
@@ -546,17 +552,12 @@ export function formatHtmlComment(site: CommentSite): CommentFinding[] {
     return findOverflowingLines(site, 'cannotWrap')
   }
 
-  const rawLines = value.split(/\r?\n/)
   const body = trimBody({
     lines: [rawLines[0]!.trim(), ...dedentLines(rawLines.slice(1))].map((line) =>
       line.trimEnd(),
     ),
     origin: rawLines.map((_, index) => index),
   })
-  // A new line inside commented-out markup garbles an attribute value once uncommented
-  if (body.lines.some((line) => /<\/?[a-z]|(?:^|\s)[:@#\w.[\]-]+=["']/i.test(line.trim()))) {
-    return findOverflowingLines(site, 'cannotWrap')
-  }
 
   const plan = planFill(body.lines, indent.length + 2, max, isTemplateCodeLike)
   const findings: CommentFinding[] = plan.unfixable.map((index) => ({

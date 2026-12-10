@@ -53,6 +53,10 @@ const count = 1
       a long value spanning lines inside a commented out attribute that runs far far far past the limit
       short"></button>
   -->
+  <!-- @case template-bound-attribute-reports -->
+  <!-- :class="{ 'a-commented-out-bound-class': isActive, 'another-bound-class-name': isOpen }" -->
+  <!-- @case template-tag-in-prose-fills -->
+  <!-- This comment names the <slot> element in its prose and runs past the ninety-five column limit. -->
   <!-- @case template-trailing-reports -->
   <div class="a"></div><!-- This comment follows markup on its line and runs past the column limit -->
 </template>
