@@ -383,7 +383,7 @@ Type-checking SFC script blocks costs roughly 1.5x on a Vue-heavy tree: 60 SFCs 
 
 ### `null` and `undefined` checks
 
-`maninak/no-nullish-comparison` reports comparisons such as `x === undefined`, `x !== null` and `x == null`, so a check on a value that cannot be falsy reads `if (!x)`. The type of `x`, with `null` and `undefined` set aside, decides what a comparison gets:
+`maninak/no-nullish-comparison` reports comparisons such as `x === undefined`, `x !== null` and `x == null`, and asks for `if (!x)` on a value that cannot be falsy. The type of `x`, with `null` and `undefined` set aside, decides what a comparison gets:
 
 | Type of `x` | Result |
 | --- | --- |
@@ -393,15 +393,15 @@ Type-checking SFC script blocks costs roughly 1.5x on a Vue-heavy tree: 60 SFCs 
 
 A comparison is also not reported when:
 
-- `x` holds a `null` or `undefined` that the check does not cover, such as `x === null` on `Rec | null | undefined`, or holds neither of them
+- `x` holds a `null` or `undefined` that the check does not cover, such as `x === null` on `Rec | null | undefined`, or its type includes neither `null` nor `undefined`
 - it gives its function an inferred type predicate, such as `.filter((x) => x !== undefined)`
 - the fix would put a value TypeScript or `ts/no-misused-promises` rejects in a test, such as `(holder && holder.run) != null && y` when `run` is always a function, or `(q && q.p) == null` when `p` is a promise
 
-Some spots get a report with no fix, and the message says what to write. One is `const isSet = rec !== undefined` read both as a condition and as a value.
+Some spots get a report with no fix, and the message says what to write. For example, `const isSet = rec !== undefined` read both as a condition and as a value.
 
-The rule also reports `!!x`, and `--fix` writes `x` or `Boolean(x)`. `maninak/no-extra-boolean-cast`, which takes the place of ESLint's `no-extra-boolean-cast`, handles a `!!x` or `Boolean(x)` that is the whole test. Neither rule reports a cast whose fix would leave a bare `x` that is always a function, a promise or an enum member, because TypeScript rejects that `x` as a test (TS2774, TS2801, TS2845), nor, in an `if` or ternary test, one whose fix `ts/no-misused-promises` would report. A `!!x` in a function whose type predicate is inferred is not reported either.
+The rule also reports `!!x`, and `--fix` writes `x` or `Boolean(x)`. `maninak/no-extra-boolean-cast`, which takes the place of ESLint's `no-extra-boolean-cast`, handles a `!!x` or `Boolean(x)` that is the whole test. Neither rule reports a cast whose fix would leave a bare `x` that is always a function, a promise or an enum member, because TypeScript rejects that `x` as a test (TS2774, TS2801, TS2845). Nor do they report, in an `if` or ternary test, a cast whose fix `ts/no-misused-promises` would report. A `!!x` in a function whose type predicate is inferred is not reported either.
 
-Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do files with type-aware linting off or `strictNullChecks` off, and those two cases print a warning. Set the rule to `off` to silence that warning. In a `.ts` file, or a `.vue` file whose script has `lang="ts"`, with no type information, both rules report with no fix a cast whose fix would leave `x` bare, because they cannot tell whether `x` is a function.
+Comparisons need type information, so `.js` files, and `.vue` files with `vueTypeAware` off, get only the `!!x` check. So do all files when type-aware linting is off, which is when `typescript: false` is passed, or when no `typescript.tsconfigPath` is given and either the lint root has no `tsconfig.json` or no package in the workspace declares `typescript`. The same holds for files whose tsconfig has `strictNullChecks` off. Those last two cases print a warning. Setting the rule to `off` silences it, and drops the `!!x` check too. In a `.ts` file, or a `.vue` file whose script has `lang="ts"`, with no type information, both rules report with no fix a cast whose fix would leave `x` bare, because they cannot tell whether `x` is a function.
 
 A repo with a backlog of string comparisons can stop those reports until it has converted them:
 
@@ -416,7 +416,7 @@ export default maninak(
 
 ### Comment formatting
 
-Prettier never wraps comments, so `maninak/comment-format` and `maninak/css-comment-format` warn on them and `--fix` wraps them. They cover `//` and `/* */` in scripts and `.vue` `<script>`, `/* */` in `.css` files ([CSS](#css)) and plain CSS `.vue` `<style>`, and `<!-- -->` in `.vue` templates. Code blocks in Markdown count too. `maninak/jsdoc-max-len` handles `/**` in scripts.
+Prettier never wraps comments, so `maninak/comment-format` and `maninak/css-comment-format` warn on comments past `printWidth` or in the wrong block shape, and `--fix` wraps them. They cover `//` and `/* */` in scripts and `.vue` `<script>`, `/* */` in `.css` files ([CSS](#css)) and plain CSS `.vue` `<style>`, and `<!-- -->` in `.vue` templates. Code blocks in Markdown count too. `maninak/jsdoc-max-len` handles `/**` in scripts.
 
 A line past `printWidth` rewraps together with the rest of its paragraph below it, so an edit within the width reflows nothing. To keep two lines apart, put a blank comment line between them.
 
@@ -424,9 +424,9 @@ A multi-line `/* */` block takes the `/*`, ` * text`, ` */` shape. A block with 
 
 `/*!` banners and directives such as `eslint-disable` or `@ts-expect-error` stay as written. A long line that cannot wrap safely, such as a directive, a comment after code or a line that looks like code, gets a warning to shorten it by hand. A line holding a word too long for any line, such as a URL, gets no wrap and no warning.
 
-`maninak/file-header-max-lines` warns on a file header past 3 lines of text, and shortening it is up to you. A header is a comment at the top of a file or right after its imports, with a blank line below it. `/*!`, `/**`, shebangs and directives don't count, so licence text goes in `/*!`. Snippets in Markdown are skipped. To change the cap or turn the rule off, pass `{ rules: { 'maninak/file-header-max-lines': ['warn', { max: 5 }] } }` or `'off'` as the second argument to `maninak()`. A disable comment whose reason would pass `printWidth` goes in a block, with `/* eslint-disable-next-line maninak/file-header-max-lines` on one line and `-- why */` on the next.
+`maninak/file-header-max-lines` warns on a file header past 3 lines of text, and shortening it is up to you. A header is a comment at the top of a file or right after its imports, with a blank line below it. `/*!`, `/**`, shebangs and directives don't count, so licence text goes in `/*!`. Snippets in Markdown are skipped. To change the cap or turn the rule off, pass `{ rules: { 'maninak/file-header-max-lines': ['warn', { max: 5 }] } }` or `'off'` as the second argument to `maninak()`.
 
-To turn the comment-format rules off, pass `{ rules: { 'maninak/comment-format': 'off' } }` and `{ files: ['**/*.css'], rules: { 'maninak/css-comment-format': 'off' } }` as the second and third arguments to `maninak()`, with `{}` first if you set no options. With `css: false`, leave out the `.css` object, because its `files` glob makes ESLint parse those files as JavaScript.
+To turn the comment-format rules off, pass `{ rules: { 'maninak/comment-format': 'off' } }` and `{ files: ['**/*.css'], rules: { 'maninak/css-comment-format': 'off' } }` as the second and third arguments to `maninak()`, with `{}` first if you set no options. When the `css` option is off (set to `false`, or the project has no `.css`), leave out the `.css` object, because its `files` glob makes ESLint parse those files as JavaScript.
 
 ### CSS
 
