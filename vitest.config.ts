@@ -7,7 +7,7 @@ export default defineConfig({
     // jsdoc test-file exemption, and vitest would otherwise collect them and fail on the
     // missing suite. Spread the defaults back in, since assigning `exclude` replaces them.
     exclude: [...configDefaults.exclude, 'test/fixtures/**'],
-    reporters: ['verbose'],
+    silent: 'passed-only',
     // These specs load the full ESLint plugin tree and run real lints against fixtures, which
     // takes several seconds on a worker's first hit, so the 5s default leaves no headroom
     testTimeout: 20_000,
