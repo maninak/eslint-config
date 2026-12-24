@@ -9,6 +9,10 @@ Notable changes per release, newest first. Anything that forces you to act befor
 - `--fix` no longer switches off an inline config comment that spans several lines or runs past the print width, such as `/* eslint "no-console": "off" */` with its rule name in quotes. Some `global` and `exported` comments, such as a list ending in a comma, had the same problem.
 - A comment with a very long run of backticks or unclosed `{` no longer stalls the lint. A single line of 10,000 backticks used to take over 20 seconds.
 
+### Security
+
+- The preset now uses minimatch 11, which fixes advisories [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4).
+
 ## 0.8.0 (2026-12-22)
 
 ### Breaking
