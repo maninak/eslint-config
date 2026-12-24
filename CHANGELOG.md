@@ -2,6 +2,12 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
+## Unreleased
+
+### Fixed
+
+- `--fix` no longer switches off an inline config comment that spans several lines or runs past the print width, such as `/* eslint "no-console": "off" */` with its rule name in quotes. Some `global` and `exported` comments, such as a list ending in a comma, had the same problem.
+
 ## 0.8.0 (2026-12-22)
 
 ### Breaking

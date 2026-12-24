@@ -159,6 +159,15 @@ export const a20 = 1
    secondGlobal */
 /* global thirdGlobal fourthGlobal:writable
    fifthGlobal */
+/* global größe
+   sixthGlobal, */
+/* exported "firstExported",
+   "secondExported" */
+/* eslint
+  "no-console": "off",
+  'no-alert': 'off' */
+/* eslint { 'no-console': 'off',
+  'no-alert': 'off' } */
 export const a21 = 1
 
 // @case tool-directives-stay

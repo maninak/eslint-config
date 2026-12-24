@@ -21,7 +21,7 @@ const DIRECTIVE =
 
 /** Text that a tool reads only in a block comment, so `// global state` stays prose. */
 const BLOCK_DIRECTIVE =
-  /^(?:eslint\s+[\w/@-]+\s*:|eslint-env\s|(?:globals?|exported)\s+[\w$]+(?:\s*[:,]|(?:[\s,:]+[\w$]+)*\s*(?:--|$)))/
+  /^(?:eslint\s[\s,{[(]*(?:"[^"]*"|'[^']*'|[^\s,{[(:"']+)\s*:|eslint-env\s|(?:globals?|exported)\s[\s,]*["']?[\p{ID_Continue}$]+["']?(?:\s*[:,]|(?:[\s,:]+["']?[\p{ID_Continue}$]+["']?)*[\s,]*(?:--|$)))/u
 
 const TS_LAST_LINE_DIRECTIVE = /^[/*\s]*@ts-(?:ignore|expect-error)/
 
