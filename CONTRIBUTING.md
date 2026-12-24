@@ -84,4 +84,4 @@ Before publishing a new major or significant minor, install the tarball in `cyte
 
 ## Supporting the project
 
-Beyond code, a sustaining way to contribute is [sponsoring on Liberapay](https://liberapay.com/maninak/donate). Recurring micro-donations help keep this and other projects actively maintained.
+Beyond code, a sustaining way to contribute is [donating](https://maninak.com/donate). Recurring micro-donations help keep this and other projects actively maintained.

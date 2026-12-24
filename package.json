@@ -5,8 +5,8 @@
   "description": "A batteries-included lint-and-format suite for maximum DX and minimum friction. Supports JS, TS, Vue, JSX, and more.",
   "funding": [
     {
-      "type": "liberapay",
-      "url": "https://liberapay.com/maninak/donate"
+      "type": "individual",
+      "url": "https://maninak.com/donate"
     },
     {
       "type": "github",

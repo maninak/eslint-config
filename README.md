@@ -2,7 +2,7 @@
 
 > _No-sweat, lint and format everything_! 🪄
 
-[![Sponsor maninak on Liberapay](https://img.shields.io/badge/Liberapay-Donate-F6C915?logo=liberapay&logoColor=black)](https://liberapay.com/maninak/donate)
+[![Support maninak](https://img.shields.io/badge/Support-Donate-F6C915)](https://maninak.com/donate)
 
 [![NPM downloads per week](https://img.shields.io/npm/dw/@maninak/eslint-config.svg)](https://npm-stat.com/charts.html?package=%40maninak%2Feslint-config) [![Repos depending on @maninak/eslint-config](https://badgen.net/github/dependents-repo/maninak/eslint-config?color=blue)](https://github.com/maninak/eslint-config/network/dependents) [![Github stars](https://badgen.net/github/stars/maninak/eslint-config)](https://github.com/maninak/eslint-config/stargazers) [![rad: - z22BzXnj6B9PmE6P5Gg67XCDURPzB](https://img.shields.io/static/v1?label=rad%3A&message=z22BzXnj6B9PmE6P5Gg67XCDURPzB&color=6666FF&logo=radicle&logoColor=FFFFFF&cacheSeconds=64800)](https://app.radicle.at/nodes/seed.radicle.at/rad:z22BzXnj6B9PmE6P5Gg67XCDURPzB)
 
@@ -501,9 +501,9 @@ If this library saves you time, or you would like to see it keep getting better,
 
 - 🌱 Star this repo on [GitHub](https://github.com/maninak/eslint-config) and seed it on [Radicle](https://app.radicle.at/nodes/seed.radicle.at/rad:z22BzXnj6B9PmE6P5Gg67XCDURPzB)
 - 🗣️ Share it with colleagues who spend their evenings arguing about semicolons
-- 💛 Chip in a recurring micro-donation on Liberapay, if you can comfortably spare it.
+- 💛 Chip in with a [donation](https://maninak.com/donate).
 
-[![Sponsor maninak on Liberapay](https://img.shields.io/badge/Liberapay-Donate-F6C915?logo=liberapay&logoColor=black)](https://liberapay.com/maninak/donate)
+[![Support maninak](https://img.shields.io/badge/Support-Donate-F6C915)](https://maninak.com/donate)
 
 Every bit, a kind message included, makes maintaining this and my other open-source tools more sustainable. Thank you!
 
