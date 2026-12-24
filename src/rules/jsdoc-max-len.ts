@@ -230,7 +230,7 @@ const jsdocMaxLen: Rule.RuleModule = {
           continue
         }
 
-        const prefix = `${(parsed[1] ?? '').replace(/\s+$/, '')} `
+        const prefix = `${(parsed[1] ?? '').trimEnd()} `
 
         // Absorb the rest of the paragraph, so the overflow reflows into the words below and
         // is never stranded on a line of its own
@@ -249,7 +249,7 @@ const jsdocMaxLen: Rule.RuleModule = {
           if (hasUnbreakableWord(nextContent, prefix)) {
             break
           }
-          if (`${(nextParsed[1] ?? '').replace(/\s+$/, '')} ` !== prefix) {
+          if (`${(nextParsed[1] ?? '').trimEnd()} ` !== prefix) {
             break
           }
           content = `${content} ${nextContent.trim()}`

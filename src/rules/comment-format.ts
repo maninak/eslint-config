@@ -35,9 +35,12 @@ interface VueDocument {
   comments: VueComment[]
 }
 
-/** The tokens of plain CSS that can hide a `/*`, ahead of the comment itself. */
+/**
+ * The tokens of plain CSS that can hide a `/*`, ahead of the comment itself. An unclosed one
+ * runs to the end, as CSS reads it, so the scan never starts over from inside it.
+ */
 const CSS_COMMENT_SCAN =
-  /\\[\s\S]|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|url\(\s*[^"'\s)][^)]*\)|\/\*[\s\S]*?\*\//gi
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|url\(\s*[^"'\s)][^)]*(?:\)|$)|\/\*[\s\S]*?(?:\*\/|$)/gi
 
 /** Whether a Vue `<style>` block holds plain CSS, which has only block comments. */
 function isPlainCssStyle(element: VueElement): boolean {

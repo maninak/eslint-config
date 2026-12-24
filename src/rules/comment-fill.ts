@@ -98,29 +98,32 @@ export interface CommentSite {
   nl: string
 }
 
-/** The offset just past a `code` or balanced `{...}` span opening at `start`, if one does. */
-function findInlineSpanEnd(text: string, start: number): number | undefined {
-  if (text[start] === '`') {
-    const ticks = /^`+/.exec(text.slice(start))![0]
-    const bodyStart = start + ticks.length
-    const closer = new RegExp(`(?<!\`)${ticks}(?!\`)`).exec(text.slice(bodyStart))
-
-    return closer ? bodyStart + closer.index + ticks.length : undefined
-  }
-  if (text[start] !== '{') {
-    return undefined
-  }
-
-  let depth = 0
-  for (let index = start; index < text.length; index++) {
+/** Maps the start of each `code` or balanced `{...}` span to the offset just past it. */
+function mapInlineSpanEnds(text: string): Map<number, number> {
+  const ends = new Map<number, number>()
+  const openBraces: number[] = []
+  for (let index = 0; index < text.length; index++) {
     if (text[index] === '{') {
-      depth++
-    } else if (text[index] === '}' && --depth === 0) {
-      return index + 1
+      openBraces.push(index)
+    } else if (text[index] === '}' && openBraces.length > 0) {
+      ends.set(openBraces.pop()!, index + 1)
     }
   }
 
-  return undefined
+  // A run of backticks closes at the next run of its length. The tail of an unclosed run can
+  // still open a shorter span.
+  const nextRunStarts = new Map<number, number>()
+  for (const { 0: ticks, index: runStart } of [...text.matchAll(/`+/g)].reverse()) {
+    for (let length = ticks.length; length > 0; length--) {
+      const closer = nextRunStarts.get(length)
+      if (closer !== undefined) {
+        ends.set(runStart + ticks.length - length, closer + length)
+      }
+    }
+    nextRunStarts.set(ticks.length, runStart)
+  }
+
+  return ends
 }
 
 /**
@@ -129,6 +132,7 @@ function findInlineSpanEnd(text: string, start: number): number | undefined {
  * `maxSpanLength` splits at its own gaps.
  */
 export function splitAtWordGaps(text: string, maxSpanLength = Infinity): string[] {
+  const spanEnds = mapInlineSpanEnds(text)
   const parts: string[] = []
   let wordStart = 0
   let index = 0
@@ -141,7 +145,7 @@ export function splitAtWordGaps(text: string, maxSpanLength = Infinity): string[
       wordStart = index
       continue
     }
-    const spanEnd = findInlineSpanEnd(text, index)
+    const spanEnd = spanEnds.get(index)
     index = spanEnd !== undefined && spanEnd - index <= maxSpanLength ? spanEnd : index + 1
   }
   parts.push(text.slice(wordStart))
@@ -155,11 +159,12 @@ function listWords(text: string): string[] {
 
 /** Masks each inline span as `_`, so a test for code or a table reads the prose around it. */
 export function maskInlineSpans(text: string): string {
+  const spanEnds = mapInlineSpanEnds(text)
   let masked = ''
   let index = 0
 
   while (index < text.length) {
-    const spanEnd = findInlineSpanEnd(text, index)
+    const spanEnd = spanEnds.get(index)
     masked += spanEnd === undefined ? text[index] : '_'
     index = spanEnd ?? index + 1
   }
@@ -595,12 +600,19 @@ export function findCommentIndent(
   start: number,
   end: number,
 ): string | undefined {
-  const lineStart =
-    Math.max(text.lastIndexOf('\n', start - 1), text.lastIndexOf('\r', start - 1)) + 1
-  const lead = text.slice(lineStart, start)
-  const lineEnd = /\r|\n|$/.exec(text.slice(end))!.index + end
+  let lineStart = start
+  while (lineStart > 0 && /[^\S\r\n]/.test(text[lineStart - 1]!)) {
+    lineStart--
+  }
 
-  return lead.trim() === '' && text.slice(end, lineEnd).trim() === '' ? lead : undefined
+  let lineEnd = end
+  while (lineEnd < text.length && /[^\S\r\n]/.test(text[lineEnd]!)) {
+    lineEnd++
+  }
+  const isAlone =
+    /^[\r\n]?$/.test(text.charAt(lineStart - 1)) && /^[\r\n]?$/.test(text.charAt(lineEnd))
+
+  return isAlone ? text.slice(lineStart, start) : undefined
 }
 
 /** Reports `findings` on the comment at `range`, whose first line is `startLine`. */
