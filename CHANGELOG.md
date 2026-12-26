@@ -2,12 +2,12 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
-## Unreleased
+## 0.8.1 (2026-12-26)
 
 ### Fixed
 
-- `--fix` no longer switches off an inline config comment that spans several lines or runs past the print width, such as `/* eslint "no-console": "off" */` with its rule name in quotes. Some `global` and `exported` comments, such as a list ending in a comma, had the same problem.
-- A comment with a very long run of backticks or unclosed `{` no longer stalls the lint. A single line of 10,000 backticks used to take over 20 seconds.
+- `--fix` no longer switches off an inline config comment that spans several lines or runs past the print width, such as `/* eslint "no-console": "off" */` with its rule name in quotes. The same happened to some `exported` comments with a quoted name, and to some space-separated `global` lists ending in a comma. Upgrading does not restore a comment 0.8.0 already rewrote. Look for block comments whose first line of text is ` * eslint`, ` * global` or ` * exported` followed by rules or names, and remove the star before each line, keeping the closing `*/`.
+- A comment with a very long run of backticks or unclosed `{` no longer stalls the lint. A single line of 10,000 backticks used to take over 10 seconds.
 
 ### Security
 
