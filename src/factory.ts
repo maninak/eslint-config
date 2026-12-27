@@ -17,6 +17,7 @@ import {
 } from './features/type-aware.js'
 import {
   dedupePluginRegistrations,
+  dropRulesOfDisabledPlugins,
   dropUnsafeFixes,
   keepEarlierRulesOverNuxt,
   keepJavascriptBlocksOffCss,
@@ -183,6 +184,7 @@ export async function maninak(
     maninakOptions,
     antfuOptions,
   )
+  dropRulesOfDisabledPlugins(maninakConfig, baseOptions)
   const tsconfigPaths = resolveTsconfigPaths(antfuOptions.typescript)
   /*
    * Without Vue support antfu builds no `.vue` block, so the option is inapplicable and this
@@ -256,7 +258,9 @@ export async function maninak(
   warnOnFixableAntfuErrors(configs, resolvedOptions)
   dropUnsafeFixes(configs)
   if (vueEnabled) {
-    restoreUnicornRulesOnVue(configs)
+    if (baseOptions.unicorn !== false) {
+      restoreUnicornRulesOnVue(configs)
+    }
     keepRefTypeMembersFromNoRefAsOperand(configs)
   }
   if (cssBlocks.length > 0) {

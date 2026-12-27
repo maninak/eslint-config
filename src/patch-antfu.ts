@@ -385,6 +385,29 @@ export function keepEarlierRulesOverNuxt(configs: TypedFlatConfigItem[]): void {
   configs.splice(0, configs.length, ...result)
 }
 
+/** The antfu options that leave out a plugin, by the prefix of its rules. */
+const PLUGIN_OPTIONS = ['node', 'perfectionist', 'test', 'unicorn'] as const
+
+/**
+ * Takes out of the preset's own `blocks` the rules of each plugin the user turned off, as
+ * with `unicorn: false`, since ESLint stops at a rule whose plugin is not registered.
+ */
+export function dropRulesOfDisabledPlugins(
+  blocks: TypedFlatConfigItem[],
+  options: { [Option in (typeof PLUGIN_OPTIONS)[number]]?: unknown },
+): void {
+  const prefixes = PLUGIN_OPTIONS.filter((option) => options[option] === false)
+  for (const block of blocks) {
+    if (block.rules) {
+      block.rules = Object.fromEntries(
+        Object.entries(block.rules).filter(
+          ([name]) => !prefixes.some((prefix) => name.startsWith(`${prefix}/`)),
+        ),
+      )
+    }
+  }
+}
+
 /** Name of the antfu block whose unicorn rules {@link restoreUnicornRulesOnVue} mirrors. */
 const ANTFU_UNICORN_BLOCK_NAME = 'antfu/unicorn/rules'
 

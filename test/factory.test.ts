@@ -25,6 +25,22 @@ describe('factory', () => {
     expect(await countDebuggerFindings([{ rules: { 'no-debugger': 'off' } }])).toBe(0)
   })
 
+  it.each(['node', 'perfectionist', 'test', 'unicorn'] as const)(
+    'lints with %s: false',
+    async (option) => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await maninak({ [option]: false }),
+      })
+      // A name the test file rules match too
+      const [result] = await eslint.lintText('debugger\n', { filePath: 'some.test.js' })
+
+      expect(result?.messages).toContainEqual(
+        expect.objectContaining({ ruleId: 'no-debugger' }),
+      )
+    },
+  )
+
   it('typescript-eslint still refuses TypeScript 7, else the bridge and its warning must go', () => {
     const requireFromAntfu = createRequire(
       createRequire(import.meta.url).resolve('@antfu/eslint-config'),

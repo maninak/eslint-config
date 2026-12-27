@@ -6,6 +6,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Fixed
 
+- `maninak({ unicorn: false })` no longer crashes the lint. The same goes for `node`, `perfectionist` and `test`.
 - `--fix` no longer pulls a comment line that starts with a label, such as `known-limit:`, up into the paragraph above it.
 
 ## 0.8.2 (2026-12-27)
