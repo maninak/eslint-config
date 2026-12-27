@@ -1,0 +1,66 @@
+name: publish
+
+# Publishing a GitHub release tests its tag, packs it and sends it to npm. npm trusts this
+# file by name (trusted publishing), so there is no token, and renaming it breaks the publish.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The tag names the version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm install -g pnpm@11.10.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm exec publint
+      - run: pnpm pack --pack-destination "$RUNNER_TEMP/package"
+      # Before the next step, because the packages that one installs are not in the lockfile
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+      # A dependency that ships a `tsc` of its own can replace the project's under npm
+      - name: A project keeps its own TypeScript
+        run: |
+          for version in 5.9.3 7.1.2; do
+            mkdir "$RUNNER_TEMP/typescript-$version"
+            cd "$RUNNER_TEMP/typescript-$version"
+            npm init -y > /dev/null
+            npm install --ignore-scripts --no-audit --no-fund \
+              "$RUNNER_TEMP"/package/*.tgz eslint@10 "typescript@$version"
+            test "$(node_modules/.bin/tsc --version)" = "Version $version"
+          done
+
+  # Apart from `pack`, so no dependency's code can reach the npm credential. It can still
+  # change the package, so only pinned installs may run before the upload.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - run: npm publish ./*.tgz

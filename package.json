@@ -58,8 +58,7 @@
     "test:unit": "vitest run",
     "test:build-artifact": "vitest run test/build-artifact.test.ts",
     "preversion": "npm run verify-deps && npm run lint && npm run test && npm run build && npm run test:build-artifact && publint",
-    "prepublishOnly": "npm run build && publint",
-    "postpublish": "git push --tags"
+    "prepublishOnly": "npm run build && publint"
   },
   "peerDependencies": {
     "eslint": "^10.4.0",

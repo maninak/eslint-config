@@ -74,13 +74,23 @@ TypeScript 6 added TS5011 (explicit `rootDir` required when `outDir` is set and 
 # rename `## Unreleased` in CHANGELOG.md to `## <version> (<date>)` and commit it
 npm version <patch|minor|major>    # runs preversion: verify-deps, lint, test, build,
                                    # build-artifact test, publint
-pnpm publish                       # runs prepublishOnly: build + publint, then publishes
-                                   # postpublish pushes all tags to origin
-git push origin master             # postpublish pushes no branch
-git push rad master --tags         # Radicle gets neither otherwise
+git push origin master v<version>
+git push rad master v<version>     # Radicle gets neither otherwise
+gh release create v<version> --verify-tag --title v<version> --notes-file <file>
+gh run list --workflow publish.yml --limit 1   # v<version>'s own run must succeed, or npm does not have it
 ```
 
-Before any publish, build and pack (`pnpm build && pnpm pack --pack-destination /tmp`), then install the tarball with npm in an empty project next to `typescript@5.9.3`, and again next to `typescript@7`, and check that `node_modules/.bin/tsc --version` prints the project's own version. A dependency that ships a `tsc` of its own can replace it.
+Publishing the GitHub release starts `.github/workflows/publish.yml`, which tests the tag again, packs it and publishes it to npm.
+
+No npm token is involved, because npm trusts that workflow. This sets it up, once, and npm asks for a confirmation in the browser:
+
+```bash
+npm trust github @maninak/eslint-config --file publish.yml --repo maninak/eslint-config --allow-publish
+```
+
+A new setup expires unless a publish goes through it within 2 days, so run it right before a release.
+
+If the run fails on npm's side, such as an expired or mistyped trusted publisher, delete it (`npm trust list @maninak/eslint-config`, then `npm trust revoke --id <id> @maninak/eslint-config`), set it up again and run `gh run rerun <id> --failed`. If the code or the workflow is at fault, release a new version, because a rerun uses the files in the tag.
 
 Before publishing a new major or significant minor, install the tarball in `cytechmobile/radicle-vscode-extension` and any other known consumer on throwaway branches and verify lint stays clean. The lint-on-itself check in this repo proves the config loads, but it does not prove every consumer-side rule still applies the way we expect.
 
