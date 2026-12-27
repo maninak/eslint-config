@@ -334,6 +334,8 @@ export default maninak({
 | String | Reported without a fix, with editor suggestions, because `''` may be a value |
 | Anything else, such as a number or a boolean | Not reported |
 
+A check that validates data is not reported either: `x` was cast from `any` or `unknown`, or the same condition also tests its type, as in `x === undefined || Array.isArray(x)`.
+
 It also reports `!!x`, together with `maninak/no-extra-boolean-cast`, which replaces ESLint's `no-extra-boolean-cast`.
 
 Both [type-aware linting](#multiple-tsconfig-files) and `strictNullChecks` (part of `strict`) must be on, or only `!!x` is checked. To leave strings alone:

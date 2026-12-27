@@ -511,6 +511,92 @@ const noNullishComparison: Rule.RuleModule = {
       return shape.holdsTruthy ? 'truthy' : undefined
     }
 
+    /**
+     * Whether `node` tests the type of the operand or of a property of it: `typeof x`, a type
+     * guard like `Array.isArray(x.list)`, or `x === true`, which plain `x` would say if its
+     * type were certain.
+     */
+    function isTypeTestOf(node: Node, operandText: string, typed: TypedEnv): boolean {
+      function isOperandOrProperty(candidate: Node): boolean {
+        const candidateText = src.getText(candidate)
+
+        return (
+          candidateText.startsWith(operandText) &&
+          /^(?:$|[.?[])/.test(candidateText.slice(operandText.length))
+        )
+      }
+
+      if (node.type === 'UnaryExpression') {
+        return node.operator === 'typeof'
+          ? isOperandOrProperty(node.argument)
+          : isTypeTestOf(node.argument, operandText, typed)
+      }
+      if (node.type === 'LogicalExpression' || node.type === 'BinaryExpression') {
+        const isComparedToTrue =
+          node.type === 'BinaryExpression' &&
+          /^[!=]==$/.test(node.operator) &&
+          src.getText(node.left) === operandText &&
+          src.getText(node.right) === 'true'
+        const isInstanceTest =
+          node.operator === 'instanceof' && src.getText(node.left) === operandText
+
+        return (
+          isComparedToTrue ||
+          isInstanceTest ||
+          [node.left, node.right].some((side) => isTypeTestOf(side, operandText, typed))
+        )
+      }
+      if (node.type !== 'CallExpression' || !node.arguments.some(isOperandOrProperty)) {
+        return false
+      }
+      const signature = typed.checker.getResolvedSignature(
+        typed.nodeMap.get(node) as tsModule.CallExpression,
+      )
+
+      return Boolean(signature && typed.checker.getTypePredicateOfSignature(signature))
+    }
+
+    /**
+     * Whether `operand` is a variable cast from `any` or `unknown`, or a property of one, as
+     * in `const row = JSON.parse(text) as Row`.
+     */
+    function isFromUncheckedCast(operand: Node, typed: TypedEnv): boolean {
+      let root: Node = operand
+      while (root.type === 'MemberExpression' || root.type === 'ChainExpression') {
+        root = root.type === 'MemberExpression' ? root.object : root.expression
+      }
+      if (root.type !== 'Identifier') {
+        return false
+      }
+      const { name } = root
+      let scope: Scope.Scope | null = src.getScope(root)
+      while (scope && !scope.set.has(name)) {
+        scope = scope.upper
+      }
+      const definition = scope?.set.get(name)?.defs[0]
+      const init = (definition?.type === 'Variable' ? definition.node.init : undefined) as
+        { type: string; expression: Node } | null | undefined
+      if (init?.type !== 'TSAsExpression') {
+        return false
+      }
+      const { flags } = typed.checker.getTypeAtLocation(typed.nodeMap.get(init.expression))
+
+      return Boolean(flags & (typed.ts.TypeFlags.Any | typed.ts.TypeFlags.Unknown))
+    }
+
+    /**
+     * Whether the code around `check` is checking data it does not trust, because the operand
+     * comes from an unchecked cast or the same condition also tests its type, as in
+     * `x === undefined || typeof x === 'string'`. The declared type proves nothing there, and
+     * `!x` would let `null`, `0`, `''` and `false` through.
+     */
+    function isValidation(check: Check, typed: TypedEnv): boolean {
+      return (
+        isFromUncheckedCast(check.operand, typed) ||
+        isTypeTestOf(findChainRoot(check.first), src.getText(check.operand), typed)
+      )
+    }
+
     function isInInferredPredicate(node: AstNode): boolean {
       let current: Rule.Node | null = node.parent
       while (
@@ -848,6 +934,24 @@ const noNullishComparison: Rule.RuleModule = {
       }
     }
 
+    /**
+     * The range of `node`, with the parens around it if it is a returned value, a variable's
+     * value or an arrow's body. `Boolean` then reuses them, because Prettier would remove a
+     * second pair in two fixes and ESLint can skip one of the two, which leaves a stray `)`.
+     */
+    function getRangeWithOwnParens(node: AstNode): Range {
+      const before = src.getTokenBefore(node)
+      const after = src.getTokenAfter(node)
+      const isOwnPair =
+        before?.value === '(' &&
+        after?.value === ')' &&
+        ['ReturnStatement', 'VariableDeclarator', 'ArrowFunctionExpression'].includes(
+          node.parent.type,
+        )
+
+      return isOwnPair ? [before.range[0], after.range[1]] : (node.range as Range)
+    }
+
     /** The rewrite this position takes, the same for every row that uses one. */
     function planRewrite(check: Check): Plan {
       const root = findChainRoot(check.first)
@@ -903,11 +1007,13 @@ const noNullishComparison: Rule.RuleModule = {
         }
       }
       if (isBooleanTyped(root)) {
-        const inner = buildEdit(root.range as Range, [leafEdit]).text
+        const range = getRangeWithOwnParens(root)
+        const inner = buildEdit(range, [leafEdit]).text
+        const isParenthesized = range[0] < root.range![0]
 
         return {
           form: leafForm,
-          edit: { range: root.range as Range, text: `Boolean(${inner})` },
+          edit: { range, text: isParenthesized ? `Boolean${inner}` : `Boolean(${inner})` },
         }
       }
 
@@ -1028,7 +1134,7 @@ const noNullishComparison: Rule.RuleModule = {
         if (!row || (row === 'string' && !shouldReportStrings)) {
           return
         }
-        if (!isInInferredPredicate(node)) {
+        if (!isInInferredPredicate(node) && !isValidation(check, env)) {
           reportCheck(check, row)
         }
       },

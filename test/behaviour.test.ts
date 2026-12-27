@@ -1514,6 +1514,14 @@ describe('maninak/compact-return', () => {
   })
 })
 
+describe('--fix with the whole preset', () => {
+  it('wraps a long chain of null checks in one pair of parens, with no stray one', async () => {
+    const fixed = await lintAndFix('test/fixtures/fix-wrapped-chain.ts', tsOptions)
+
+    expect(fixed).toBe(readFileSync('test/fixtures/fix-wrapped-chain.fixed.ts', 'utf-8'))
+  })
+})
+
 describe('maninak/no-nullish-comparison', () => {
   const fixturePath = 'test/fixtures/no-nullish-comparison.ts'
   const fixedPath = 'test/fixtures/no-nullish-comparison.fixed.ts'

@@ -401,3 +401,58 @@ export function _fnTest(): number {
 
   return Boolean(job) ? 2 : 0
 }
+
+// @case validated-by-type
+interface StoredGap {
+  refused?: string[]
+  seed?: { rid: string }
+  place?: { id: number }
+  isSaid?: true
+  counts?: { list: string[] }
+  at?: Date
+  kind?: 'full' | 'half'
+}
+declare function isPlace(value: unknown): value is { id: number }
+export function _isStoredGap(value: unknown): boolean {
+  const gap = value as StoredGap
+  if (gap.place !== undefined && !isPlace(gap.place)) {
+    return false
+  }
+  if (gap.at === undefined) {
+    return true
+  }
+
+  return (
+    (gap.refused === undefined || Array.isArray(gap.refused)) &&
+    (gap.isSaid === undefined || gap.isSaid === true) &&
+    (gap.counts === undefined || Array.isArray(gap.counts.list)) &&
+    (gap.seed === undefined || (typeof gap.seed === 'object' && gap.seed !== null))
+  )
+}
+export function _isTrustedGap(gap: StoredGap): boolean {
+  return (
+    (gap.at === undefined || gap.at instanceof Date) &&
+    (gap.refused === undefined || Array.isArray(gap.refused)) &&
+    (gap.isSaid === undefined || gap.isSaid === true) &&
+    (gap.counts === undefined || Array.isArray(gap.counts.list))
+  )
+}
+export function _readGap(text: string): 'full' | 'half' | undefined {
+  const gap = JSON.parse(text) as StoredGap | null
+  const isKnown = gap?.kind === undefined || gap.kind === 'full' || gap.kind === 'half'
+
+  return isKnown ? gap?.kind : undefined
+}
+export function _describeMark(value: unknown): string {
+  const mark = value as { at?: string } | undefined
+  if (mark !== undefined && typeof mark.at !== 'string') {
+    return 'damaged'
+  }
+
+  return mark === undefined ? 'missing' : 'ok'
+}
+
+// @case cast-from-a-known-type
+declare const base: object
+const narrowed = base as { tags?: string[] }
+export const _narrowedTags = narrowed.tags === undefined ? 1 : 0
