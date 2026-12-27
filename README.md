@@ -273,6 +273,21 @@ export default maninak({
 
 > _This covers `.vue` files only. For JSX/TSX, add `eslint-plugin-jsx-a11y` separately._
 
+### Disable comments in Vue templates
+
+A disable comment in a `<template>`, such as `<!-- eslint-disable-next-line vue/no-v-html -->`, is reported as an error when it disables nothing or names a rule that does not exist. ESLint on its own checks only the ones in scripts. There is no autofix.
+
+The rule `maninak/no-unused-template-directive` switches the check on. Set it to `'warn'` or `'off'`, never `'error'`. A run with `--quiet` skips the rules that warn, so a comment for one of them looks unused. At `'warn'`, this rule is skipped too, and nothing is reported by mistake.
+
+To turn it off:
+
+```js
+export default maninak(
+  {},
+  { files: ['**/*.vue'], rules: { 'maninak/no-unused-template-directive': 'off' } },
+)
+```
+
 ### Require JSDoc on shared utility code
 
 `requireJsdoc: true` requires a JSDoc description on `export`ed functions, classes and methods in `utils/`, `util/`, `lib/` and `helpers/` folders, and in files with those names (`utils.ts`). Test files are always exempt. To enforce it elsewhere, or more strictly, pass an object:
@@ -358,7 +373,7 @@ export default maninak(
 | `maninak/jsdoc-max-len` | Wraps `/**` blocks at `printWidth` |
 | `maninak/file-header-max-lines` | Warns on a header comment past 3 lines of text, with no autofix. Licence text goes in `/*!`, which is exempt |
 
-`--fix` rewraps the whole paragraph below a long line. It never joins a line that starts with a label, such as `note:` or `known-limit:`, to the paragraph above. To keep any other two lines apart, put a blank comment line between them.
+`--fix` rewraps from the long line down to the end of its paragraph. It never joins a line that starts with a word and a colon, such as `note:` or `known-limit:`, to the paragraph above. To keep any other two lines apart, put a blank comment line between them.
 
 To change or turn off these rules:
 

@@ -4,13 +4,14 @@
  */
 
 import type { TypedFlatConfigItem } from '@antfu/eslint-config'
-import type { ESLint, Rule } from 'eslint'
+import type { ESLint, Linter, Rule, Scope } from 'eslint'
 import type { Node } from 'estree'
 import type tsModule from 'typescript'
 import { defaultPluginRenaming, GLOB_CSS, GLOB_VUE, renameRules } from '@antfu/eslint-config'
 import { builtinRules } from 'eslint/use-at-your-own-risk'
 import { minimatch } from 'minimatch'
 import { filterRuleReports } from './rules/filter-reports.js'
+import { isTemplateDirectiveCheckOff } from './rules/no-unused-template-directive.js'
 
 /**
  * Drops a plugin registration that would collide with one an earlier block already made under
@@ -496,9 +497,9 @@ export function getUnrepairedRule(repaired: Rule.RuleModule): Rule.RuleModule {
 }
 
 /**
- * Replaces the rule `name` inside `plugin` itself with what `repair` makes of it, once. A
- * block of the user's that registers the same plugin then passes the same object, and ESLint
- * raises no `Cannot redefine plugin`. That also changes the rule for any other config in the
+ * Makes the rule `name` of `plugin` run as what `repair` makes of it, once. The plugin stays
+ * the same object, so a block of the user's that registers it too raises no
+ * `Cannot redefine plugin`. That also changes the rule for any other config in the
  * process that loads the same plugin.
  */
 function repairRule(
@@ -507,10 +508,13 @@ function repairRule(
   repair: (rule: Rule.RuleModule) => Rule.RuleModule,
 ): void {
   const rule = plugin?.rules?.[name]
-  if (!plugin?.rules || !rule || getUnrepairedRule(rule) !== rule) {
+  if (!rule || getUnrepairedRule(rule) !== rule) {
     return
   }
-  plugin.rules[name] = Object.defineProperty(repair(rule), UNREPAIRED, { value: rule })
+  // The rule itself is edited, since typescript-eslint's `rules` holds only getters
+  const upstream = { ...rule }
+  Object.assign(rule, repair(upstream))
+  Object.defineProperty(rule, UNREPAIRED, { value: upstream })
 }
 
 /**
@@ -574,6 +578,142 @@ export function dropUnsafeFixes(configs: TypedFlatConfigItem[]): void {
       )
     })
   }
+}
+
+/**
+ * Drops the reports of unused disable comments in a `<template>` from a file that
+ * `maninak/no-unused-template-directive` did not run on, which its own comment explains.
+ */
+export function keepNeededTemplateDirectives(configs: TypedFlatConfigItem[]): void {
+  const plugin = configs.find((block) => block.plugins?.['vue'])?.plugins?.['vue'] as
+    ESLint.Plugin | undefined
+
+  repairRule(plugin, 'comment-directive', (rule) =>
+    filterRuleReports(rule, (context) => (descriptor) => {
+      const { messageId } = descriptor as { messageId?: string }
+      const isUnusedReport = messageId === 'unused' || messageId === 'unusedRule'
+
+      return isUnusedReport && isTemplateDirectiveCheckOff(context) ? undefined : descriptor
+    }),
+  )
+}
+
+/**
+ * Gives each scope whose parent is missing from `scopeManager` the nearest ancestor that is
+ * not, so rules that walk down from the module scope find it.
+ */
+function reattachOrphanScopes(scopeManager: Scope.ScopeManager): void {
+  const known = new Set(scopeManager.scopes)
+  for (const scope of scopeManager.scopes) {
+    let parent = scope.upper
+    while (parent && !known.has(parent)) {
+      parent = parent.upper
+    }
+    if (parent && parent !== scope.upper) {
+      scope.upper = parent
+      parent.childScopes.push(scope)
+      parent.childScopes.sort((one, other) => one.block.range![0] - other.block.range![0])
+    }
+  }
+}
+
+/** The parsers {@link keepFunctionScopesOfSetupScripts} made, by the parser each wraps. */
+const repairedVueParsers = new WeakMap<object, Linter.Parser>()
+
+/**
+ * Makes rules see inside the functions of a `<script setup>` that sits beside a plain
+ * `<script>`. `vue-eslint-parser` drops the block it wraps the setup code in without handing
+ * that block's function scopes to the module, so `ts/no-use-before-define`, unused variables
+ * and others went silent in them. Does nothing once the parser keeps those scopes.
+ */
+export function keepFunctionScopesOfSetupScripts(configs: TypedFlatConfigItem[]): void {
+  configs.forEach((block, index) => {
+    const parser = block.languageOptions?.['parser'] as Linter.Parser | undefined
+    if (
+      !parser ||
+      parser.meta?.name !== 'vue-eslint-parser' ||
+      !('parseForESLint' in parser)
+    ) {
+      return
+    }
+
+    let repaired = repairedVueParsers.get(parser)
+    if (!repaired) {
+      repaired = {
+        ...parser,
+        parseForESLint(text: string, options?: unknown) {
+          const result = parser.parseForESLint(text, options)
+          if (result.scopeManager) {
+            reattachOrphanScopes(result.scopeManager as Scope.ScopeManager)
+          }
+
+          return result
+        },
+      }
+      repairedVueParsers.set(parser, repaired)
+      repairedVueParsers.set(repaired, repaired)
+    }
+    // Replaced, never edited, since the block may be an object another package exports
+    configs[index] = {
+      ...block,
+      languageOptions: { ...block.languageOptions, parser: repaired },
+    }
+  })
+}
+
+/**
+ * Whether `node` sits in a `<script setup>` and names something the plain `<script>` declares.
+ */
+function isSetupReadOfPlainScript(node: Node | undefined, context: Rule.RuleContext): boolean {
+  const { getDocumentFragment } = (context.sourceCode.parserServices ?? {}) as {
+    getDocumentFragment?: () => VueDocumentFragment | null
+  }
+  const setupRange = getDocumentFragment?.()?.children.find(
+    ({ name, startTag }) =>
+      name === 'script' && startTag?.attributes.some(({ key }) => key.name === 'setup'),
+  )?.range
+  if (!node || !setupRange) {
+    return false
+  }
+  // The scope of a `switch` or a class also holds its test or decorator, whose reference is
+  // recorded one scope up
+  let scope: Scope.Scope | null = context.sourceCode.getScope(node)
+  let reference: Scope.Reference | undefined
+  while (scope && !reference) {
+    reference = scope.references.find(({ identifier }) => identifier === node)
+    scope = scope.upper
+  }
+  const declaration = reference?.resolved?.defs[0]?.name as Node | undefined
+  function isInSetup({ range }: Node): boolean {
+    return range![0] >= setupRange![0] && range![1] <= setupRange![1]
+  }
+
+  return Boolean(declaration) && isInSetup(node) && !isInSetup(declaration!)
+}
+
+/** The part of `vue-eslint-parser`'s document that {@link isSetupReadOfPlainScript} reads. */
+interface VueDocumentFragment {
+  children: {
+    name?: string
+    range: [number, number]
+    startTag?: { attributes: { key: { name: unknown } }[] }
+  }[]
+}
+
+/**
+ * Makes `ts/no-use-before-define` accept a `<script setup>` that uses what a plain `<script>`
+ * below it declares, because Vue always runs the plain one first.
+ */
+export function letSetupUsePlainScriptBelow(configs: TypedFlatConfigItem[]): void {
+  const plugin = configs.find((block) => block.plugins?.['ts'])?.plugins?.['ts'] as
+    ESLint.Plugin | undefined
+
+  repairRule(plugin, 'no-use-before-define', (rule) =>
+    filterRuleReports(rule, (context) => (descriptor) => {
+      const { node } = descriptor as { node?: Node }
+      return isSetupReadOfPlainScript(node, context) ? undefined : descriptor
+    }),
+  )
 }
 
 /** Whether a flat-config rule entry is switched off, in any of the shapes ESLint accepts. */

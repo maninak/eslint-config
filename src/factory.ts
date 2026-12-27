@@ -20,15 +20,35 @@ import {
   dropRulesOfDisabledPlugins,
   dropUnsafeFixes,
   keepEarlierRulesOverNuxt,
+  keepFunctionScopesOfSetupScripts,
   keepJavascriptBlocksOffCss,
+  keepNeededTemplateDirectives,
   keepRefTypeMembersFromNoRefAsOperand,
+  letSetupUsePlainScriptBelow,
   restoreUnicornRulesOnVue,
   warnOnFixableAntfuErrors,
 } from './patch-antfu.js'
 import buildPreset, { mergePrettierOptions } from './preset.js'
-import { buildScriptGlobs, isInConsumerDeps } from './utils.js'
+import { buildScriptGlobs, isInConsumerDeps, resolveDependencyVersion } from './utils.js'
 
 export type { ManinakExtraOptions, ManinakOptions } from './options.js'
+
+/**
+ * Says when `.vue` files get another Prettier version than the rest, since the two can format
+ * the same code differently. `eslint-plugin-prettier-vue` brings its own copy, which a
+ * lockfile can hold back.
+ */
+function warnWhenPrettierVersionsDiffer(): void {
+  const forVue = resolveDependencyVersion('eslint-plugin-prettier-vue', 'prettier')
+  const forOthers = resolveDependencyVersion('eslint-plugin-prettier', 'prettier')
+  if (isMainThread && forVue && forOthers && forVue !== forOthers) {
+    console.warn(
+      `[@maninak/eslint-config] .vue files are formatted by Prettier ${forVue} and all other ` +
+        `files by ${forOthers}, so the two can disagree. Your lockfile holds two copies of ` +
+        `Prettier. Run your package manager's \`dedupe\` command to keep one.`,
+    )
+  }
+}
 
 /**
  * Says that `maninak/no-nullish-comparison` cannot judge comparisons in this repo, since it
@@ -258,10 +278,14 @@ export async function maninak(
   warnOnFixableAntfuErrors(configs, resolvedOptions)
   dropUnsafeFixes(configs)
   if (vueEnabled) {
+    warnWhenPrettierVersionsDiffer()
     if (baseOptions.unicorn !== false) {
       restoreUnicornRulesOnVue(configs)
     }
     keepRefTypeMembersFromNoRefAsOperand(configs)
+    keepNeededTemplateDirectives(configs)
+    keepFunctionScopesOfSetupScripts(configs)
+    letSetupUsePlainScriptBelow(configs)
   }
   if (cssBlocks.length > 0) {
     keepJavascriptBlocksOffCss(configs)

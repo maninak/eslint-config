@@ -2965,3 +2965,94 @@ describe('maninak/file-header-max-lines', () => {
     expect(rules).not.toContain(ruleId)
   })
 })
+
+describe('ts/ban-ts-comment', () => {
+  it('asks for a reason of 10 characters or more', async () => {
+    const file = 'test/fixtures/ts-comments.ts'
+    const ruleId = 'ts/ban-ts-comment'
+    const lines = (await lint(file))
+      .filter((result) => result.ruleId === ruleId)
+      .map((result) => result.line)
+
+    expect(lines).toEqual([1, 5, 13])
+  })
+})
+
+describe('disable comments in a Vue template', () => {
+  /** The lines reported as unused, linted as `--quiet` does when `ruleFilter` keeps errors. */
+  async function listUnusedLines(
+    ruleFilter?: (rule: { severity: number }) => boolean,
+  ): Promise<number[]> {
+    return await callAtDir('test/fixtures/vue-project', async () => {
+      const eslint = new ESLint({
+        overrideConfigFile: true,
+        overrideConfig: await maninak(),
+        ...(ruleFilter ? { ruleFilter } : {}),
+      })
+      const [result] = await eslint.lintFiles(['TemplateDirectives.vue'])
+
+      return (result?.messages ?? [])
+        .filter((message) => message.ruleId === 'vue/comment-directive')
+        .map((message) => message.line)
+    })
+  }
+
+  it('reports the unused and the unknown ones only', async () => {
+    expect(await listUnusedLines()).toEqual([11, 13])
+  })
+
+  it('reports none under --quiet, which skips the rules they may be for', async () => {
+    expect(await listUnusedLines(({ severity }) => severity === 2)).toEqual([])
+  })
+
+  it('leaves another config in the same process its own reports', async () => {
+    const preset = (await maninak({ vue: true })) as Linter.Config[]
+    const vuePlugin = preset.find((block) => block.plugins?.['vue'])!.plugins!['vue']!
+    const { processor, languageOptions } = preset.find(
+      (block) => block.name === 'antfu/vue/rules',
+    )!
+    const otherConfig: Linter.Config = {
+      files: ['**/*.vue'],
+      plugins: { vue: vuePlugin },
+      languageOptions: languageOptions!,
+      processor: processor!,
+      rules: { 'vue/comment-directive': ['error', { reportUnusedDisableDirectives: true }] },
+    }
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: otherConfig })
+    const [result] = await eslint.lintText(
+      '<template>\n  <!-- eslint-disable-next-line vue/no-v-html -->\n  <p>unused</p>\n</template>\n',
+      { filePath: 'test/fixtures/vue-project/Other.vue' },
+    )
+
+    expect(result?.messages.map((message) => message.line)).toEqual([2])
+  })
+})
+
+describe('a plain <script> beside <script setup>', () => {
+  it('may sit below the setup block that uses it', async () => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('PlainScriptBelow.vue'),
+    )
+    const lines = results
+      .filter((result) => result.ruleId === 'ts/no-use-before-define')
+      .map((result) => result.line)
+
+    expect(lines).toEqual([3])
+  })
+
+  it('leaves the functions of the setup block checked', async () => {
+    const results = await callAtDir(
+      'test/fixtures/vue-project',
+      async () => await lint('TwoScripts.vue'),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'ts/no-use-before-define', line: 9 }),
+    )
+
+    expect(results).toContainEqual(
+      expect.objectContaining({ ruleId: 'unused-imports/no-unused-vars', line: 7 }),
+    )
+  })
+})

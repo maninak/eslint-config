@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { GLOB_SRC, GLOB_SVELTE, GLOB_VUE } from '@antfu/eslint-config'
 import { globSync } from 'tinyglobby'
@@ -291,6 +292,22 @@ export function findInstalledPackage(name: string, startDir: string): string | u
       return undefined
     }
     dir = parent
+  }
+}
+
+/**
+ * The version of `dependency` that `plugin`, one of this preset's own dependencies, loads, or
+ * `undefined` when either is missing.
+ */
+export function resolveDependencyVersion(
+  plugin: string,
+  dependency: string,
+): string | undefined {
+  try {
+    const requireFromPlugin = createRequire(createRequire(import.meta.url).resolve(plugin))
+    return (requireFromPlugin(`${dependency}/package.json`) as { version: string }).version
+  } catch {
+    return undefined
   }
 }
 

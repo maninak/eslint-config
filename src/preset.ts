@@ -10,6 +10,7 @@ import pluginPrettier from 'eslint-plugin-prettier'
 import { buildSortImportsOptions, SORT_IMPORTS_SEVERITY } from './features/sort-imports.js'
 import { maninakPlugin } from './plugin.js'
 import prettierConfig from './prettier.js'
+import { TEMPLATE_DIRECTIVES_SETTING } from './rules/no-unused-template-directive.js'
 import {
   getConsumerVueVersion,
   interopDefault,
@@ -142,9 +143,17 @@ export default async function buildPreset({
            * ==================================================================================
            */
 
-          // antfu default: ['error', { minimumDescriptionLength: 3, ... }]. This is off,
-          // because `ts-expect-error` and `ts-ignore` are sometimes the pragmatic way out.
-          'ts/ban-ts-comment': 'off',
+          // antfu bans `@ts-ignore` and `@ts-nocheck` outright. Each is sometimes the
+          // pragmatic way out, so here all three need a reason instead.
+          'ts/ban-ts-comment': [
+            'error',
+            {
+              'ts-expect-error': 'allow-with-description',
+              'ts-ignore': 'allow-with-description',
+              'ts-nocheck': 'allow-with-description',
+              'minimumDescriptionLength': 10,
+            },
+          ],
 
           // antfu default: ['error', 'type']. Maninak prefers interface for structural types.
           'ts/consistent-type-definitions': ['warn', 'interface'],
@@ -599,7 +608,12 @@ export default async function buildPreset({
           {
             name: 'maninak/vue/rules',
             files: [GLOB_VUE],
+            settings: { [TEMPLATE_DIRECTIVES_SETTING]: true },
             rules: {
+              // The first switches on what the second reports, see the first's own comment
+              'maninak/no-unused-template-directive': 'warn',
+              'vue/comment-directive': ['error', { reportUnusedDisableDirectives: true }],
+
               // overrides to antfu's defaults
               'vue/html-self-closing': [
                 'warn',

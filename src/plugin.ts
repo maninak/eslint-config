@@ -8,6 +8,7 @@ import jsdocMaxLen from './rules/jsdoc-max-len.js'
 import jsdocOneline from './rules/jsdoc-oneline.js'
 import noExtraBooleanCast from './rules/no-extra-boolean-cast.js'
 import noNullishComparison from './rules/no-nullish-comparison.js'
+import noUnusedTemplateDirective from './rules/no-unused-template-directive.js'
 import preferConciseAsyncArrow from './rules/prefer-concise-async-arrow.js'
 
 /**
@@ -35,5 +36,6 @@ export const maninakPlugin: ESLint.Plugin = {
     'jsdoc-max-len': jsdocMaxLen,
     'no-extra-boolean-cast': noExtraBooleanCast,
     'no-nullish-comparison': noNullishComparison,
+    'no-unused-template-directive': noUnusedTemplateDirective,
   },
 }
