@@ -1,6 +1,11 @@
 import type { Rule } from 'eslint'
 import type { Comment } from 'estree'
-import { DEFAULT_MAX_COLUMNS, maskInlineSpans, splitAtWordGaps } from './comment-fill.js'
+import {
+  DEFAULT_MAX_COLUMNS,
+  maskInlineSpans,
+  opensWithLabel,
+  splitAtWordGaps,
+} from './comment-fill.js'
 
 /**
  * Enforces that no physical line of a JSDoc block comment (a `/**` block) runs past the column
@@ -152,8 +157,8 @@ const jsdocMaxLen: Rule.RuleModule = {
     /**
      * Whether `content` continues the paragraph above, so an over-long line above may reflow
      * into it. Anything that carries its own structure (a tag, a bullet, an ordered marker, a
-     * quote, a heading, a fence, a hanging indent, the closing marker) starts a new run and is
-     * never absorbed into the one before it.
+     * quote, a heading, a label, a fence, a hanging indent, the closing marker) starts a new
+     * run and is never absorbed into the one before it.
      */
     function isPlainContinuation(content: string): boolean {
       const trimmed = content.trim()
@@ -165,6 +170,7 @@ const jsdocMaxLen: Rule.RuleModule = {
         !/^[@\-*+>#]/.test(trimmed) &&
         !/^\d+[).]\s/.test(trimmed) &&
         !trimmed.startsWith('```') &&
+        !opensWithLabel(trimmed) &&
         !isUnsafeToWrap(trimmed)
       )
     }

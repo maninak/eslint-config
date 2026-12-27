@@ -13,6 +13,7 @@ const FENCE = /^(?:```|~~~)/
 const RULER = /^[-=*#_~+]{3,}$/
 const SOURCE_MAP = /^#\s*source(?:Mapping)?URL=/
 const TODO_MARKER = /^(?:TODO|FIXME|NOTE|XXX|HACK|WARNING|TEMPORARY)\b/
+const LABEL = /^[\p{L}\d_-]+:(?=\s|$)/u
 const CAPITALIZED_WORD = /^[A-Z][a-z']+\b/
 
 /** Text that a tool reads, in any comment form. */
@@ -199,6 +200,11 @@ function isUnwrappable(trimmed: string, isCode: (trimmed: string) => boolean): b
   )
 }
 
+/** Whether a line opens with a label, as `ponytail:` or `known-limit:`. */
+export function opensWithLabel(trimmed: string): boolean {
+  return LABEL.test(trimmed)
+}
+
 /** Whether a line opens something of its own, so the paragraph above stops before it. */
 function opensNewParagraph(trimmed: string): boolean {
   return (
@@ -206,7 +212,8 @@ function opensNewParagraph(trimmed: string): boolean {
     LIST_MARKER.test(trimmed) ||
     FENCE.test(trimmed) ||
     RULER.test(trimmed) ||
-    TODO_MARKER.test(trimmed)
+    TODO_MARKER.test(trimmed) ||
+    opensWithLabel(trimmed)
   )
 }
 

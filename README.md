@@ -358,7 +358,7 @@ export default maninak(
 | `maninak/jsdoc-max-len` | Wraps `/**` blocks at `printWidth` |
 | `maninak/file-header-max-lines` | Warns on a header comment past 3 lines of text, with no autofix. Licence text goes in `/*!`, which is exempt |
 
-`--fix` rewraps the whole paragraph below a long line. To keep two lines apart, put a blank comment line between them.
+`--fix` rewraps the whole paragraph below a long line. It never joins a line that starts with a label, such as `note:` or `known-limit:`, to the paragraph above. To keep any other two lines apart, put a blank comment line between them.
 
 To change or turn off these rules:
 

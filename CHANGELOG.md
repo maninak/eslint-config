@@ -2,6 +2,12 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
+## Unreleased
+
+### Fixed
+
+- `--fix` no longer pulls a comment line that starts with a label, such as `known-limit:`, up into the paragraph above it.
+
 ## 0.8.2 (2026-12-27)
 
 ### Fixed

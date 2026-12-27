@@ -1074,6 +1074,26 @@ describe('maninak/comment-format', () => {
     return { first, second: secondRun?.output ?? first }
   }
 
+  it.each([
+    { kind: 'line', open: '', prefix: '// ', close: '' },
+    { kind: 'JSDoc', open: '/**\n', prefix: ' * ', close: ' */\n' },
+  ])('never joins a label line to the $kind comment above it', async (comment) => {
+    const { open, prefix, close } = comment
+    const words = 'word '.repeat(18).trim()
+    function buildSource(lines: string[]): string {
+      const body = lines.map((line) => `${prefix}${line}\n`).join('')
+      return `${open}${body}${close}export const one = 1\n`
+    }
+
+    const { first, second } = await fixTwiceWithFullPreset(
+      buildSource([`${words} overflows here`, 'known-limit: a label']),
+      'some.js',
+    )
+
+    expect(first).toBe(buildSource([words, 'overflows here', 'known-limit: a label']))
+    expect(second).toBe(first)
+  })
+
   it('rewrites the script fixture to the exact expected output', async () => {
     const output = await lintAndFixRule(fixture, ruleId)
 
