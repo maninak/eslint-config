@@ -2,13 +2,13 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
-## Unreleased
+## 0.9.0 (2026-12-27)
 
 ### Breaking
 
-- **`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` now need a reason of 10 characters or more, in TypeScript files and `<script lang="ts">`.** Write it after the comment, as in `// @ts-expect-error the library types this wrong`. To allow them without a reason, pass `typescript: { overrides: { 'ts/ban-ts-comment': 'off' } }`.
-- **A disable comment in a Vue `<template>` that disables nothing, or that names a rule that does not exist, is now an error ([details](./README.md#disable-comments-in-vue-templates)).** ESLint checks only the ones in scripts, so these used to pass unseen. Delete the ones it reports, since there is no autofix.
-- **A `.vue` file with both a `<script>` and a `<script setup>` may now report problems that were hidden.** Unused variables, use before definition and similar problems inside the functions of the setup block were not reported in such a file.
+- **`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` now need a reason of 10 characters or more, in TypeScript files and `<script lang="ts">`.** Write it on the same line, as in `// @ts-expect-error the library types this wrong`. To allow all three without a reason, call `maninak({ typescript: { overrides: { 'ts/ban-ts-comment': 'off' } } })`.
+- **A disable comment in a Vue `<template>` that disables nothing, or that names a rule that does not exist, is now an error ([details](./README.md#disable-comments-in-vue-templates)).** ESLint on its own checks only the ones in scripts, so these used to pass unseen. Delete the ones it reports, since there is no autofix.
+- **A `.vue` file with both a `<script>` and a `<script setup>` may now report problems that were hidden.** In such a file, problems inside the functions of the setup block went unreported, such as an unused variable or one used before its definition.
 
 ### Added
 
@@ -18,7 +18,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 - `maninak({ unicorn: false })` no longer crashes the lint. The same goes for `node`, `perfectionist` and `test`.
 - In a `.vue` file with `<script setup>` above a plain `<script>`, using what the plain one declares is no longer reported by `ts/no-use-before-define`. Vue runs the plain one first, wherever it sits.
-- `--fix` no longer pulls a comment line that starts with a label, such as `known-limit:`, up into the paragraph above it.
+- `--fix` no longer pulls a comment line that starts with a word and a colon, such as `known-limit:`, up into the paragraph above it.
 
 ## 0.8.2 (2026-12-27)
 
