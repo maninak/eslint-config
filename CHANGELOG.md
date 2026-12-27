@@ -6,10 +6,16 @@ Notable changes per release, newest first. Anything that forces you to act befor
 
 ### Fixed
 
+- **`--fix` no longer makes four rewrites that can change what your code does.** Upgrading does not undo what an earlier `--fix` wrote, so check your git history for them.
+  - `setTimeout(() => save(draft), 100)` became `setTimeout(save, 100, draft)`. The first reads `draft` when the timer fires, the second when you schedule it, so a change in between is missed. The same goes for `setInterval`. `e18e/prefer-timer-args` is now off.
+  - `list.filter(fn).length > 0` became `list.some(fn)`, which stops at the first match. If `fn` also deletes or saves something, the rest of the list is skipped. `!list.find(fn)` became `!list.some(fn)`, which gives the opposite answer when the item found is `0`, `''` or `false`. `e18e/prefer-array-some` still reports both, with no fix.
+  - `/^https:/.test(link)` became `link.startsWith('https:')`, and the same with `endsWith`. When `link` is `undefined`, the regex answers `false` and `startsWith` throws. `unicorn/prefer-string-starts-ends-with` still reports it, with no fix.
+  - `if (text.match(re))` became `if (re.test(text))`. If `re` has the `g` flag and is used more than once, `test` starts where the last match ended and can miss the next one. `e18e/prefer-regex-test` still reports it, with no fix.
 - `maninak/no-nullish-comparison` no longer reports or rewrites a check that validates data ([details](./README.md#null-and-undefined-checks)). `--fix` used to turn `row.tags === undefined || Array.isArray(row.tags)` into `!row.tags || Array.isArray(row.tags)`, which also accepts `null`, `0`, `''` and `false`. Check your git history for this one too. Two things count as validating:
   - The value was cast from `any` or `unknown`, such as `const row = JSON.parse(text) as Row`, or is a property of such a value. A copy of it, or an item of it in a loop, is not recognised.
   - The same condition also tests its type, with `typeof`, `instanceof`, `=== true` or a type guard such as `Array.isArray`.
 - `--fix` could leave a stray `)`, and so a file that does not parse, when `maninak/no-nullish-comparison` wrapped the long condition of a `return (...)` in `Boolean(...)`. That no longer happens for `return`. It still can elsewhere, such as after `throw` or in a `let` with a type.
+- A disable comment for a check that is no longer reported now warns as unused. `--fix` removes it.
 
 ## 0.8.1 (2026-12-26)
 

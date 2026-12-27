@@ -473,19 +473,32 @@ export function getUnrepairedRule(repaired: Rule.RuleModule): Rule.RuleModule {
 }
 
 /**
+ * Replaces the rule `name` inside `plugin` itself with what `repair` makes of it, once. A
+ * block of the user's that registers the same plugin then passes the same object, and ESLint
+ * raises no `Cannot redefine plugin`. That also changes the rule for any other config in the
+ * process that loads the same plugin.
+ */
+function repairRule(
+  plugin: ESLint.Plugin | undefined,
+  name: string,
+  repair: (rule: Rule.RuleModule) => Rule.RuleModule,
+): void {
+  const rule = plugin?.rules?.[name]
+  if (!plugin?.rules || !rule || getUnrepairedRule(rule) !== rule) {
+    return
+  }
+  plugin.rules[name] = Object.defineProperty(repair(rule), UNREPAIRED, { value: rule })
+}
+
+/**
  * Makes `vue/no-ref-as-operand` leave alone a member the ref's own type declares, because the
  * rule reports it and `--fix` writes `.value.trigger()`, which throws
- * (vuejs/eslint-plugin-vue#3240). It replaces the rule inside antfu's own `vue` plugin object,
- * so a user block that registers the same `eslint-plugin-vue` passes the same object and
- * ESLint raises no `Cannot redefine plugin "vue"`. That also changes the rule for any other
- * config in the process that loads the same eslint-plugin-vue. Delete this once a test reports
- * the installed plugin fixed.
+ * (vuejs/eslint-plugin-vue#3240). Delete this once a test reports the installed plugin fixed.
  */
 export function keepRefTypeMembersFromNoRefAsOperand(configs: TypedFlatConfigItem[]): void {
   const plugin = configs.find((block) => block.plugins?.['vue'])?.plugins?.['vue'] as
     ESLint.Plugin | undefined
-  const rule = plugin?.rules?.['no-ref-as-operand']
-  if (!plugin?.rules || !rule) {
+  if (!plugin?.rules?.['no-ref-as-operand']) {
     console.warn(
       `[@maninak/eslint-config] Expected the "vue" plugin with its "no-ref-as-operand" rule, ` +
         `but found none, so a member a ref's type declares may be wrongly reported. This ` +
@@ -494,19 +507,50 @@ export function keepRefTypeMembersFromNoRefAsOperand(configs: TypedFlatConfigIte
 
     return
   }
-  if (getUnrepairedRule(rule) !== rule) {
-    return
+
+  repairRule(plugin, 'no-ref-as-operand', (rule) =>
+    filterRuleReports(rule, (context) => (descriptor) => {
+      const { messageId, node } = descriptor as { messageId?: string; node?: Node }
+      const isFalseReport =
+        messageId === 'requireDotValueOfRef' && isMemberOfOwnType(node, context)
+
+      return isFalseReport ? undefined : descriptor
+    }),
+  )
+}
+
+/**
+ * The rules, by plugin, whose fix can change what code does, so they only report here.
+ *
+ * `prefer-array-some` writes `.some(fn)` for `.filter(fn).length > 0` whatever `fn` does, so
+ * a callback that deletes stops at its first delete. It does the same for `!list.find(fn)`,
+ * which also holds when the item found is `0` or `''`.
+ *
+ * `prefer-regex-test` writes `re.test(text)` for `text.match(re)`, but a shared `g` regex
+ * remembers where `test` stopped, so the next call can miss.
+ *
+ * `prefer-string-starts-ends-with` writes `text.startsWith('a')` for `/^a/.test(text)`, which
+ * throws on the `undefined` that `test` answers `false` for.
+ */
+const RULES_WITH_UNSAFE_FIX = {
+  e18e: ['prefer-array-some', 'prefer-regex-test'],
+  unicorn: ['prefer-string-starts-ends-with'],
+}
+
+/**
+ * Takes the fix from each of {@link RULES_WITH_UNSAFE_FIX}, skipping a plugin the user turned
+ * off, as with `e18e: false`.
+ */
+export function dropUnsafeFixes(configs: TypedFlatConfigItem[]): void {
+  for (const [prefix, names] of Object.entries(RULES_WITH_UNSAFE_FIX)) {
+    const plugin = configs.find((block) => block.plugins?.[prefix])?.plugins?.[prefix] as
+      ESLint.Plugin | undefined
+    names.forEach((name) => {
+      repairRule(plugin, name, (rule) =>
+        filterRuleReports(rule, () => (descriptor) => ({ ...descriptor, fix: null })),
+      )
+    })
   }
-
-  const repaired = filterRuleReports(rule, (context) => (descriptor) => {
-    const { messageId, node } = descriptor as { messageId?: string; node?: Node }
-    const isFalseReport =
-      messageId === 'requireDotValueOfRef' && isMemberOfOwnType(node, context)
-
-    return isFalseReport ? undefined : descriptor
-  })
-  Object.defineProperty(repaired, UNREPAIRED, { value: rule })
-  plugin.rules['no-ref-as-operand'] = repaired
 }
 
 /** Whether a flat-config rule entry is switched off, in any of the shapes ESLint accepts. */

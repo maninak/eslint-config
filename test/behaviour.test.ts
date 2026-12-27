@@ -1515,6 +1515,12 @@ describe('maninak/compact-return', () => {
 })
 
 describe('--fix with the whole preset', () => {
+  it('keeps what a filter with a side effect, a timer and three kinds of match do', async () => {
+    const fixturePath = 'test/fixtures/fix-keeps-behaviour.ts'
+
+    expect(await lintAndFix(fixturePath, tsOptions)).toBe(readFileSync(fixturePath, 'utf-8'))
+  })
+
   it('wraps a long chain of null checks in one pair of parens, with no stray one', async () => {
     const fixed = await lintAndFix('test/fixtures/fix-wrapped-chain.ts', tsOptions)
 

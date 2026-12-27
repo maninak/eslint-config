@@ -289,6 +289,10 @@ export default async function buildPreset({
         ],
         // Disabling antfu/curly lets `curly: 'all'` win unopposed
         'antfu/curly': 'off',
+        // Its fix turns `setTimeout(() => save(draft), 100)` into
+        // `setTimeout(save, 100, draft)`, which reads `draft` when the timer is set, so a
+        // later change to it is lost
+        'e18e/prefer-timer-args': 'off',
         'curly': ['warn', 'all'],
         'no-debugger': 'warn',
         'prefer-const': ['warn', { destructuring: 'all', ignoreReadBeforeAssign: true }],

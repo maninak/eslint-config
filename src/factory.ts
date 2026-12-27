@@ -17,6 +17,7 @@ import {
 } from './features/type-aware.js'
 import {
   dedupePluginRegistrations,
+  dropUnsafeFixes,
   keepEarlierRulesOverNuxt,
   keepJavascriptBlocksOffCss,
   keepRefTypeMembersFromNoRefAsOperand,
@@ -253,6 +254,7 @@ export async function maninak(
   }
   // Before the unicorn mirror below, so the rules it copies onto `.vue` carry the new severity
   warnOnFixableAntfuErrors(configs, resolvedOptions)
+  dropUnsafeFixes(configs)
   if (vueEnabled) {
     restoreUnicornRulesOnVue(configs)
     keepRefTypeMembersFromNoRefAsOperand(configs)
