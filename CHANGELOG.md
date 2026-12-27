@@ -2,7 +2,7 @@
 
 Notable changes per release, newest first. Anything that forces you to act before upgrading is called out under **Breaking**.
 
-## Unreleased
+## 0.8.2 (2026-12-27)
 
 ### Fixed
 
@@ -14,7 +14,7 @@ Notable changes per release, newest first. Anything that forces you to act befor
 - `maninak/no-nullish-comparison` no longer reports or rewrites a check that validates data ([details](./README.md#null-and-undefined-checks)). `--fix` used to turn `row.tags === undefined || Array.isArray(row.tags)` into `!row.tags || Array.isArray(row.tags)`, which also accepts `null`, `0`, `''` and `false`. Check your git history for this one too. Two things count as validating:
   - The value was cast from `any` or `unknown`, such as `const row = JSON.parse(text) as Row`, or is a property of such a value. A copy of it, or an item of it in a loop, is not recognised.
   - The same condition also tests its type, with `typeof`, `instanceof`, `=== true` or a type guard such as `Array.isArray`.
-- `--fix` could leave a stray `)`, and so a file that does not parse, when `maninak/no-nullish-comparison` wrapped the long condition of a `return (...)` in `Boolean(...)`. That no longer happens for `return`. It still can elsewhere, such as after `throw` or in a `let` with a type.
+- `--fix` could leave a stray `)`, and so a file that does not parse, when `maninak/no-nullish-comparison` wrapped the long condition of a `return (...)` in `Boolean(...)`. That no longer happens when the condition is the whole returned value. It still can elsewhere, such as in `return x ?? (...)`, after `throw` or in a `let` with a type.
 - A disable comment for a check that is no longer reported now warns as unused. `--fix` removes it.
 
 ## 0.8.1 (2026-12-26)

@@ -80,6 +80,8 @@ git push origin master             # postpublish pushes no branch
 git push rad master --tags         # Radicle gets neither otherwise
 ```
 
+Before any publish, build and pack (`pnpm build && pnpm pack --pack-destination /tmp`), then install the tarball with npm in an empty project next to `typescript@5.9.3`, and again next to `typescript@7`, and check that `node_modules/.bin/tsc --version` prints the project's own version. A dependency that ships a `tsc` of its own can replace it.
+
 Before publishing a new major or significant minor, install the tarball in `cytechmobile/radicle-vscode-extension` and any other known consumer on throwaway branches and verify lint stays clean. The lint-on-itself check in this repo proves the config loads, but it does not prove every consumer-side rule still applies the way we expect.
 
 ## Supporting the project
